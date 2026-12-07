@@ -1,0 +1,25 @@
+@startuml
+rectangle "GymTrack" {
+  usecase "Crear Rutina" as Crear_Rutina
+  usecase "Editar Rutina" as Editar_Rutina
+  usecase "Registrar Sesion de entrenamiento" as Registrar_Sesion
+  usecase "Observar Progreso" as Observar_Progreso
+  usecase "Registrar Ejercicio" as Registrar_Ejercicio
+  usecase "Editar Ejercicio" as Editar_Ejercicio
+  usecase "Borrar Ejercicio" as Borrar_Ejercicio
+  usecase "Observar Rutina como tabla" as Observar_Rutina
+}
+
+actor Usuario
+Usuario --> Observar_Rutina
+Usuario --> Observar_Progreso
+Usuario --> Crear_Rutina
+Usuario --> Editar_Rutina
+Usuario --> Borrar_Ejercicio
+Usuario --> Registrar_Sesion
+Usuario --> Registrar_Ejercicio
+Usuario --> Editar_Ejercicio
+
+Registrar_Ejercicio ..> Crear_Rutina : <<extend>>
+Registrar_Ejercicio ..> Registrar_Sesion : <<extend>>
+@enduml

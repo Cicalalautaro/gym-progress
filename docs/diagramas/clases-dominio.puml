@@ -1,0 +1,85 @@
+@startuml
+hide empty members
+
+enum DiaSemana {
+  LUNES
+  MARTES
+  MIERCOLES
+  JUEVES
+  VIERNES
+  SABADO
+  DOMINGO
+}
+
+class Equipamiento {
+  id: int
+  nombre: String
+}
+
+class NombreEjercicio {
+  id: int
+  nombre: String
+}
+
+class GrupoMuscular {
+  id: int
+  nombre: String
+}
+
+class NombreEjercicioGrupoMuscular {
+  porcentaje: int
+}
+
+class Ejercicio {
+  id: int
+}
+
+class Rutina {
+  id: int
+  nombre: String
+}
+
+class RutinaDia {
+  id: int
+  diaSemana: DiaSemana
+}
+
+class RutinaEjercicio {
+  id: int
+  posicion: int
+  seriesObjetivo: int
+  repeticionesObjetivo: int
+  pesoObjetivoKg: double
+}
+
+class Entrenamiento {
+  id: int
+  fecha: Date
+}
+
+class Serie {
+  id: int
+  numeroSerie: int
+  pesoKg: double
+  repeticiones: int
+}
+
+NombreEjercicio "1" -- "0..*" NombreEjercicioGrupoMuscular
+GrupoMuscular "1" -- "0..*" NombreEjercicioGrupoMuscular
+
+NombreEjercicio "1" -- "0..*" Ejercicio : nombra
+Equipamiento "1" -- "0..*" Ejercicio : se usa en
+
+Rutina "1" *-- "0..7" RutinaDia : contiene
+RutinaDia "1" *-- "0..*" RutinaEjercicio : ordena
+Ejercicio "1" -- "0..*" RutinaEjercicio
+
+RutinaDia "1" -- "0..*" Entrenamiento : se ejecuta en
+Entrenamiento "1" *-- "0..*" Serie
+Ejercicio "1" -- "0..*" Serie
+
+note right of NombreEjercicio : catálogo cerrado\nlos grupos musculares van anidados al nombre
+note bottom of Ejercicio : único por (nombre, equipamiento)
+note right of Entrenamiento : fecha no futura\nvarios por día y fecha
+note bottom of Serie : apunta a Ejercicio, no a RutinaEjercicio:\nel historial sobrevive a cambios de rutina
+@enduml

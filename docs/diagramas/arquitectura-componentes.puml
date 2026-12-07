@@ -1,0 +1,32 @@
+@startuml
+package "Vista (frontend)" <<view>> {
+  [Vistas\nListaEjercicios.tsx] as vistas
+}
+
+package "ViewModel (frontend)" <<viewmodel>> {
+  [Hooks\nusarEjercicios.ts] as hooks
+  [Servicios\ninvoke()] as servicios
+  [Modelos y validación\nZod] as modelosTs
+}
+
+package "Backend Rust (proceso Tauri)" {
+  interface "API de comandos" as api
+  [Comandos Tauri\nlistar_ejercicios...] as comandos
+
+  package "Modelo" <<model>> {
+    [Repositorios\nejercicios.rs, catalogos.rs] as modelo
+  }
+  [Conexión y migraciones\nbd.rs] as bd
+}
+
+database "gym.db (SQLite)" as db
+
+vistas --> hooks
+hooks --> servicios
+hooks --> modelosTs
+servicios ..> api : invoke()
+comandos -- api
+comandos --> modelo
+modelo --> bd
+bd --> db
+@enduml

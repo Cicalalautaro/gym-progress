@@ -1,0 +1,21 @@
+@startuml
+start
+:Elegir fecha\n(hoy por defecto, no futura);
+:Elegir rutina y día\n(día sugerido según el día de la semana);
+:Crear entrenamiento;
+:Cargar ejercicios del día en orden\ncon objetivos y último registro anterior a la fecha;
+
+while (¿Quedan ejercicios en el día?) is (sí)
+  :Tomar siguiente ejercicio;
+
+  repeat
+    repeat
+      :Cargar peso y repeticiones;
+    repeat while (¿Datos válidos?) is (no) not (sí)
+    :Guardar serie;
+  repeat while (¿Otra serie?) is (sí) not (no)
+endwhile (no)
+
+:Confirmar sesión;
+stop
+@enduml
