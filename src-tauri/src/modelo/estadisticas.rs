@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use serde::Serialize;
 
 use super::catalogos;
@@ -16,24 +16,53 @@ pub struct TrabajoMusculo {
     pub nombre: String,
     pub ejercicios: usize,
     pub series: i64,
+    // Series repartidas según el porcentaje de cada ejercicio: sirven para comparar partes de un total.
+    pub series_repartidas: f64,
     pub subgrupos: Vec<TrabajoMusculo>,
 }
 
-// Series de un ejercicio y cómo se reparten. Hoy salen de la rutina; las sesiones pueden usar el mismo cálculo.
+// Series de un ejercicio y cómo se reparten. Salen de la rutina o de las sesiones.
 struct Trabajo {
     ejercicio_id: i64,
     series: i64,
     porcentajes: Vec<(i64, i64)>, // (grupo muscular, porcentaje)
 }
 
-// Lo que la rutina planifica para una semana, por músculo. Incluye los músculos sin trabajo.
-pub fn resumen_de_rutina(conexion: &Connection) -> Result<Vec<TrabajoMusculo>, ErrorApp> {
-    let mut consulta = conexion.prepare(
+// Lo que una rutina planifica para una semana, por músculo. Sin id, la favorita. Incluye los músculos sin trabajo.
+pub fn resumen_de_rutina(conexion: &Connection, rutina_id: Option<i64>) -> Result<Vec<TrabajoMusculo>, ErrorApp> {
+    let trabajos = leer_trabajos(
+        conexion,
         "SELECT r.id, r.ejercicio_id, COALESCE(r.series_objetivo, 0), p.grupo_muscular_id, p.porcentaje
          FROM rutina_ejercicios r
-         JOIN ejercicio_porcentajes p ON p.ejercicio_id = r.ejercicio_id",
+         JOIN rutina_dias d ON d.id = r.rutina_dia_id
+         JOIN rutinas u ON u.id = d.rutina_id
+         JOIN ejercicio_porcentajes p ON p.ejercicio_id = r.ejercicio_id
+         WHERE u.id = ?1 OR (?1 IS NULL AND u.favorita = 1)",
+        rutina_id,
     )?;
-    let mut filas = consulta.query([])?;
+    por_musculo(conexion, &trabajos)
+}
+
+// Lo registrado en los últimos días, contando hoy.
+pub fn resumen_entrenado(conexion: &Connection, dias: i64) -> Result<Vec<TrabajoMusculo>, ErrorApp> {
+    let trabajos = leer_trabajos(
+        conexion,
+        "SELECT h.ejercicio_id, h.ejercicio_id, h.series, p.grupo_muscular_id, p.porcentaje
+         FROM (SELECT s.ejercicio_id, COUNT(*) AS series
+               FROM series s
+               JOIN entrenamientos e ON e.id = s.entrenamiento_id
+               WHERE e.fecha > date('now', 'localtime', -?1 || ' days')
+               GROUP BY s.ejercicio_id) h
+         JOIN ejercicio_porcentajes p ON p.ejercicio_id = h.ejercicio_id",
+        Some(dias),
+    )?;
+    por_musculo(conexion, &trabajos)
+}
+
+// Cada fila es: clave del trabajo, ejercicio, series, grupo muscular y porcentaje.
+fn leer_trabajos(conexion: &Connection, sql: &str, parametro: Option<i64>) -> Result<Vec<Trabajo>, ErrorApp> {
+    let mut consulta = conexion.prepare(sql)?;
+    let mut filas = consulta.query(params![parametro])?;
 
     let mut trabajos: BTreeMap<i64, Trabajo> = BTreeMap::new();
     while let Some(fila) = filas.next()? {
@@ -45,7 +74,7 @@ pub fn resumen_de_rutina(conexion: &Connection) -> Result<Vec<TrabajoMusculo>, E
             .push((fila.get(3)?, fila.get(4)?));
     }
 
-    por_musculo(conexion, &trabajos.into_values().collect::<Vec<_>>())
+    Ok(trabajos.into_values().collect())
 }
 
 fn por_musculo(conexion: &Connection, trabajos: &[Trabajo]) -> Result<Vec<TrabajoMusculo>, ErrorApp> {
@@ -74,6 +103,7 @@ fn por_musculo(conexion: &Connection, trabajos: &[Trabajo]) -> Result<Vec<Trabaj
 fn medir(id: i64, nombre: &str, ids: &[i64], trabajos: &[Trabajo]) -> TrabajoMusculo {
     let mut ejercicios = HashSet::new();
     let mut series = 0;
+    let mut series_repartidas = 0.0;
     for trabajo in trabajos {
         let porcentaje: i64 = trabajo
             .porcentajes
@@ -81,6 +111,7 @@ fn medir(id: i64, nombre: &str, ids: &[i64], trabajos: &[Trabajo]) -> TrabajoMus
             .filter(|(grupo, _)| ids.contains(grupo))
             .map(|(_, porcentaje)| porcentaje)
             .sum();
+        series_repartidas += (trabajo.series * porcentaje) as f64 / 100.0;
         if porcentaje >= UMBRAL_PARTICIPACION {
             ejercicios.insert(trabajo.ejercicio_id);
             series += trabajo.series;
@@ -91,6 +122,7 @@ fn medir(id: i64, nombre: &str, ids: &[i64], trabajos: &[Trabajo]) -> TrabajoMus
         nombre: nombre.to_string(),
         ejercicios: ejercicios.len(),
         series,
+        series_repartidas,
         subgrupos: Vec::new(),
     }
 }

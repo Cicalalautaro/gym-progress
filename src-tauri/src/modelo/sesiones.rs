@@ -8,7 +8,8 @@ use crate::errores::ErrorApp;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NuevaSesion {
-    pub dia_id: i64,
+    // El día de rutina que se entrenó. Sin día, es una sesión sin rutina.
+    pub dia_id: Option<i64>,
     pub fecha: String,
     // En el orden en que se hicieron.
     pub series: Vec<NuevaSerie>,
@@ -27,7 +28,9 @@ pub struct NuevaSerie {
 pub struct Sesion {
     pub id: i64,
     pub fecha: String,
-    pub dia_semana: String,
+    // Como se llamaban al registrarla. La rutina puede haber cambiado o no existir más.
+    pub rutina: Option<String>,
+    pub dia_semana: Option<String>,
     pub ejercicios: Vec<EjercicioRealizado>,
 }
 
@@ -54,9 +57,28 @@ pub struct UltimoRegistro {
     pub series: Vec<Serie>,
 }
 
-// Solo sobre un día de la rutina y con sus ejercicios. Se puede dejar alguno sin series, si no se hizo.
+// Lo hecho de un ejercicio en una sesión, con los totales que se grafican.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegistroEjercicio {
+    pub sesion_id: i64,
+    pub fecha: String,
+    pub series: Vec<Serie>,
+    pub peso_maximo_kg: f64,
+    pub volumen_kg: f64,
+    pub repeticiones: i64,
+}
+
+// El día de rutina es solo una etiqueta: la sesión puede tener cualquier ejercicio cargado.
 pub fn registrar(conexion: &Connection, nueva: &NuevaSesion) -> Result<i64, ErrorApp> {
     validar_fecha(conexion, &nueva.fecha)?;
+    let (rutina, dia_semana) = match nueva.dia_id {
+        Some(dia_id) => {
+            let (rutina, dia_semana) = rutina_y_dia(conexion, dia_id)?;
+            (Some(rutina), Some(dia_semana))
+        }
+        None => (None, None),
+    };
     if nueva.series.is_empty() {
         return Err(ErrorApp::Validacion("Cargá al menos una serie".into()));
     }
@@ -67,20 +89,20 @@ pub fn registrar(conexion: &Connection, nueva: &NuevaSesion) -> Result<i64, Erro
         if serie.repeticiones < 1 {
             return Err(ErrorApp::Validacion("Cada serie necesita al menos una repetición".into()));
         }
-        let es_del_dia: bool = conexion.query_row(
-            "SELECT EXISTS(SELECT 1 FROM rutina_ejercicios WHERE rutina_dia_id = ?1 AND ejercicio_id = ?2)",
-            params![nueva.dia_id, serie.ejercicio_id],
+        let existe: bool = conexion.query_row(
+            "SELECT EXISTS(SELECT 1 FROM ejercicios WHERE id = ?1)",
+            params![serie.ejercicio_id],
             |fila| fila.get(0),
         )?;
-        if !es_del_dia {
-            return Err(ErrorApp::Validacion("Hay un ejercicio que no es de ese día de la rutina".into()));
+        if !existe {
+            return Err(ErrorApp::Validacion("Hay un ejercicio que ya no existe".into()));
         }
     }
 
     let transaccion = conexion.unchecked_transaction()?;
     transaccion.execute(
-        "INSERT INTO entrenamientos (rutina_dia_id, fecha) VALUES (?1, ?2)",
-        params![nueva.dia_id, nueva.fecha],
+        "INSERT INTO entrenamientos (fecha, rutina, dia_semana) VALUES (?1, ?2, ?3)",
+        params![nueva.fecha, rutina, dia_semana],
     )?;
     let id = transaccion.last_insert_rowid();
     let mut numeros: BTreeMap<i64, i64> = BTreeMap::new();
@@ -100,17 +122,17 @@ pub fn registrar(conexion: &Connection, nueva: &NuevaSesion) -> Result<i64, Erro
 // Sesiones entre dos fechas, las dos incluidas.
 pub fn listar(conexion: &Connection, desde: &str, hasta: &str) -> Result<Vec<Sesion>, ErrorApp> {
     let mut consulta = conexion.prepare(
-        "SELECT e.id, e.fecha, d.dia_semana
-         FROM entrenamientos e
-         JOIN rutina_dias d ON d.id = e.rutina_dia_id
-         WHERE e.fecha BETWEEN ?1 AND ?2
-         ORDER BY e.fecha, e.id",
+        "SELECT id, fecha, rutina, dia_semana
+         FROM entrenamientos
+         WHERE fecha BETWEEN ?1 AND ?2
+         ORDER BY fecha, id",
     )?;
     let filas = consulta.query_map(params![desde, hasta], |fila| {
         Ok(Sesion {
             id: fila.get(0)?,
             fecha: fila.get(1)?,
-            dia_semana: fila.get(2)?,
+            rutina: fila.get(2)?,
+            dia_semana: fila.get(3)?,
             ejercicios: Vec::new(),
         })
     })?;
@@ -189,6 +211,53 @@ pub fn ultimo_registro(conexion: &Connection, ejercicio_id: i64) -> Result<Optio
         series.push(fila?);
     }
     Ok(Some(UltimoRegistro { fecha, series }))
+}
+
+// Todas las sesiones de un ejercicio, de la más vieja a la más nueva. No depende de que siga en la rutina.
+pub fn historial(conexion: &Connection, ejercicio_id: i64) -> Result<Vec<RegistroEjercicio>, ErrorApp> {
+    let mut consulta = conexion.prepare(
+        "SELECT e.id, e.fecha, s.peso_kg, s.repeticiones
+         FROM series s
+         JOIN entrenamientos e ON e.id = s.entrenamiento_id
+         WHERE s.ejercicio_id = ?1
+         ORDER BY e.fecha, e.id, s.numero_serie",
+    )?;
+    let mut filas = consulta.query(params![ejercicio_id])?;
+
+    let mut registros: Vec<RegistroEjercicio> = Vec::new();
+    while let Some(fila) = filas.next()? {
+        let sesion_id: i64 = fila.get(0)?;
+        let serie = Serie { peso_kg: fila.get(2)?, repeticiones: fila.get(3)? };
+        if registros.last().map(|registro| registro.sesion_id) != Some(sesion_id) {
+            registros.push(RegistroEjercicio {
+                sesion_id,
+                fecha: fila.get(1)?,
+                series: Vec::new(),
+                peso_maximo_kg: 0.0,
+                volumen_kg: 0.0,
+                repeticiones: 0,
+            });
+        }
+        if let Some(registro) = registros.last_mut() {
+            registro.peso_maximo_kg = registro.peso_maximo_kg.max(serie.peso_kg);
+            registro.volumen_kg += serie.peso_kg * serie.repeticiones as f64;
+            registro.repeticiones += serie.repeticiones;
+            registro.series.push(serie);
+        }
+    }
+    Ok(registros)
+}
+
+fn rutina_y_dia(conexion: &Connection, dia_id: i64) -> Result<(String, String), ErrorApp> {
+    conexion
+        .query_row(
+            "SELECT r.nombre, d.dia_semana FROM rutina_dias d
+             JOIN rutinas r ON r.id = d.rutina_id WHERE d.id = ?1",
+            params![dia_id],
+            |fila| Ok((fila.get(0)?, fila.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(|| ErrorApp::Validacion("Ese día ya no está en la rutina".into()))
 }
 
 // date() devuelve NULL o corrige la fecha si no es válida, así que solo pasa AAAA-MM-DD exacto.

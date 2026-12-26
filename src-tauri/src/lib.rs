@@ -32,9 +32,16 @@ pub fn run() {
             comandos::ejercicios::editar_porcentajes_ejercicio,
             comandos::ejercicios::eliminar_ejercicio,
             comandos::estadisticas::obtener_resumen_rutina,
+            comandos::estadisticas::obtener_resumen_entrenado,
+            comandos::perfil::obtener_perfil,
+            comandos::perfil::guardar_perfil,
+            comandos::perfil::obtener_marcas,
+            comandos::rutina::listar_rutinas,
             comandos::rutina::obtener_rutina,
             comandos::rutina::crear_rutina,
             comandos::rutina::renombrar_rutina,
+            comandos::rutina::marcar_rutina_favorita,
+            comandos::rutina::eliminar_rutina,
             comandos::rutina::agregar_dia_rutina,
             comandos::rutina::quitar_dia_rutina,
             comandos::rutina::agregar_ejercicio_rutina,
@@ -44,6 +51,7 @@ pub fn run() {
             comandos::sesiones::registrar_sesion,
             comandos::sesiones::listar_sesiones,
             comandos::sesiones::eliminar_sesion,
+            comandos::sesiones::obtener_historial_ejercicio,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

@@ -7,17 +7,13 @@ import FichaSesion from "./FichaSesion";
 import FormularioSesion from "./FormularioSesion";
 import Icono from "./Icono";
 
-export default function VistaSesiones() {
+export default function VistaSesiones({ registrarAlAbrir }: { registrarAlAbrir: boolean }) {
   const vm = usarSesiones();
-  const [registrando, setRegistrando] = useState(false);
+  const [registrando, setRegistrando] = useState(registrarAlAbrir);
 
   if (vm.cargando) return <p>Cargando…</p>;
 
   const dias = vm.rutina?.dias ?? [];
-  if (dias.length === 0) {
-    return vm.error ? <p role="alert">{vm.error}</p> : <p>Primero armá tu rutina, con al menos un día.</p>;
-  }
-
   const diaSemana = DIAS_SEMANA[indiceDiaSemana(vm.fecha)];
   const delDia = vm.sesiones.filter((s) => s.fecha === vm.fecha);
 
@@ -49,7 +45,11 @@ export default function VistaSesiones() {
       {registrando && (
         <FormularioSesion
           dias={dias}
-          diaSugerido={dias.find((d) => d.diaSemana === diaSemana) ?? dias[0]}
+          diaSugerido={dias.find((d) => d.diaSemana === diaSemana) ?? dias[0] ?? null}
+          ejercicios={vm.ejercicios}
+          pesoPropioKg={vm.pesoPropioKg}
+          recargarEjercicios={vm.recargarEjercicios}
+          buscarUltimo={vm.buscarUltimo}
           alGuardar={vm.registrar}
           alCerrar={() => setRegistrando(false)}
         />

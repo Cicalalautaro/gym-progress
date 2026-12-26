@@ -1,14 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DiaSemana, Direccion, Objetivos, Rutina } from "../modelos/rutina";
+import type { DiaSemana, Direccion, Objetivos, Rutina, RutinaResumen } from "../modelos/rutina";
 
-export const obtenerRutina = () => invoke<Rutina | null>("obtener_rutina");
+export const listarRutinas = () => invoke<RutinaResumen[]>("listar_rutinas");
+
+// Sin id, la favorita.
+export const obtenerRutina = (id: number | null = null) => invoke<Rutina | null>("obtener_rutina", { id });
 
 export const crearRutina = (nombre: string) => invoke<number>("crear_rutina", { nombre });
 
-export const renombrarRutina = (nombre: string) => invoke<void>("renombrar_rutina", { nombre });
+export const renombrarRutina = (id: number, nombre: string) =>
+  invoke<void>("renombrar_rutina", { id, nombre });
 
-export const agregarDia = (diaSemana: DiaSemana) =>
-  invoke<number>("agregar_dia_rutina", { diaSemana });
+export const marcarFavorita = (id: number) => invoke<void>("marcar_rutina_favorita", { id });
+
+export const eliminarRutina = (id: number) => invoke<void>("eliminar_rutina", { id });
+
+export const agregarDia = (rutinaId: number, diaSemana: DiaSemana) =>
+  invoke<number>("agregar_dia_rutina", { rutinaId, diaSemana });
 
 export const quitarDia = (diaId: number) => invoke<void>("quitar_dia_rutina", { diaId });
 

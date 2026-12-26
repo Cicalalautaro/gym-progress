@@ -1,42 +1,63 @@
-import { usarEstadisticas } from "../hooks/usarEstadisticas";
-import BarraMusculo from "./BarraMusculo";
+import { DIAS_ENTRENADOS, usarEstadisticas } from "../hooks/usarEstadisticas";
+import { usarNavegacion } from "../hooks/usarNavegacion";
+import { repartir } from "../modelos/reparto";
+import GraficoPastel from "./GraficoPastel";
+import SeriesPorMusculo from "./SeriesPorMusculo";
+import TarjetaMarca from "./TarjetaMarca";
 
 export default function VistaEstadisticas() {
-  const { musculos, cargando, error } = usarEstadisticas();
+  const { datos, error } = usarEstadisticas();
+  const ir = usarNavegacion();
 
-  if (cargando) return <p>Cargando…</p>;
   if (error) return <p role="alert">{error}</p>;
+  if (!datos) return <p>Cargando…</p>;
 
-  const trabajados = musculos.filter((m) => m.series > 0);
-  const sinTrabajar = musculos.filter((m) => m.series === 0);
-  if (trabajados.length === 0) {
-    return <p>Agregá ejercicios a la rutina para ver qué músculos trabajás.</p>;
-  }
-  const maximo = trabajados[0].series;
+  const { entrenado, marcas, perfil } = datos;
+  const porciones = repartir(entrenado);
+  const periodo = `En los últimos ${DIAS_ENTRENADOS} días`;
 
   return (
-    <section>
-      <h2>Series planificadas por semana</h2>
-      <p className="secundario">Según tu rutina, de más a menos series.</p>
-      <div className="grilla">
-        {trabajados.map((musculo) => (
-          <article key={musculo.grupoMuscularId} className="tarjeta musculo">
-            <BarraMusculo musculo={musculo} maximo={maximo} />
-            <div className="secundario detalle">
-              {musculo.ejercicios} {musculo.ejercicios === 1 ? "ejercicio" : "ejercicios"}
-              {musculo.subgrupos.filter((s) => s.series > 0).map((s) => (
-                <div key={s.grupoMuscularId} className="fila entre">
-                  <span>{s.nombre}</span>
-                  <span>{s.series}</span>
-                </div>
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
-      {sinTrabajar.length > 0 && (
-        <p className="secundario">Sin trabajo directo: {sinTrabajar.map((m) => m.nombre).join(", ")}</p>
-      )}
-    </section>
+    <div className="secciones">
+      <section>
+        <h2>Tus objetivos</h2>
+        {marcas.length > 0 ? (
+          <div className="grilla">
+            {marcas.map((marca) => (
+              <TarjetaMarca key={marca.ejercicioId} marca={marca} pesoPropioKg={perfil?.pesoKg ?? null} />
+            ))}
+          </div>
+        ) : (
+          <div className="atajo">
+            <span className="secundario">Elegí cuánto querés levantar y acá ves cuánto te falta.</span>
+            <button type="button" onClick={() => ir("perfil")}>
+              {perfil ? "Agregar un objetivo" : "Completar mi perfil"}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2>Músculos que más entrenaste</h2>
+        {porciones.length > 0 ? (
+          <>
+            <p className="secundario">
+              {periodo}. Cada serie se reparte según cuánto trabaja cada músculo en el ejercicio.
+            </p>
+            <article className="tarjeta musculo">
+              <GraficoPastel porciones={porciones} />
+            </article>
+          </>
+        ) : (
+          <div className="atajo">
+            <span className="secundario">{periodo} no registraste sesiones.</span>
+            <button type="button" onClick={() => ir("sesiones", "registrar")}>
+              Registrar sesión
+            </button>
+          </div>
+        )}
+      </section>
+
+      <SeriesPorMusculo musculos={entrenado} periodo={periodo} />
+    </div>
   );
 }

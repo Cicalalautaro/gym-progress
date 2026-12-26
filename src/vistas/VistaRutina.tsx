@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { usarNavegacion } from "../hooks/usarNavegacion";
 import { usarRutina } from "../hooks/usarRutina";
-import { DIAS_SEMANA, type DiaSemana, type RutinaEjercicio } from "../modelos/rutina";
+import type { RutinaEjercicio } from "../modelos/rutina";
 import BotonIcono from "./BotonIcono";
 import CeldaEjercicio from "./CeldaEjercicio";
+import DialogoEjercicio from "./DialogoEjercicio";
+import EncabezadoRutina from "./EncabezadoRutina";
 import FormularioNombre from "./FormularioNombre";
 import FormularioObjetivos from "./FormularioObjetivos";
 import Icono from "./Icono";
@@ -10,8 +13,8 @@ import ResumenMusculos, { resumenEnLinea } from "./ResumenMusculos";
 
 // Hay a lo sumo una cosa abierta a la vez en la tabla.
 type Abierto =
-  | { tipo: "nombre" }
   | { tipo: "alta"; diaId: number }
+  | { tipo: "nuevo"; diaId: number }
   | { tipo: "edicion"; id: number }
   | { tipo: "quitarDia"; diaId: number }
   | null;
@@ -22,8 +25,9 @@ const aTexto = (ej: RutinaEjercicio) => ({
   peso: String(ej.pesoObjetivoKg ?? "").replace(".", ","),
 });
 
-export default function VistaRutina({ alVerEstadisticas }: { alVerEstadisticas: () => void }) {
+export default function VistaRutina() {
   const vm = usarRutina();
+  const ir = usarNavegacion();
   const [abierto, setAbierto] = useState<Abierto>(null);
   const cerrar = () => setAbierto(null);
 
@@ -42,43 +46,26 @@ export default function VistaRutina({ alVerEstadisticas }: { alVerEstadisticas: 
     );
   }
 
-  const diasLibres = DIAS_SEMANA.filter((dia) => !rutina.dias.some((d) => d.diaSemana === dia));
   const cantidadDias = rutina.dias.length;
   const cantidadFilas = Math.max(0, ...rutina.dias.map((d) => d.ejercicios.length));
 
   return (
     <section>
-      <div className="encabezado">
-        {abierto?.tipo === "nombre" ? (
-          <FormularioNombre
-            inicial={rutina.nombre}
-            textoBoton="Guardar"
-            alGuardar={vm.renombrar}
-            alCancelar={cerrar}
-          />
-        ) : (
-          <div className="fila">
-            <h2>{rutina.nombre}</h2>
-            <BotonIcono
-              icono="editar"
-              descripcion="Cambiar nombre de la rutina"
-              alPulsar={() => setAbierto({ tipo: "nombre" })}
-            />
-          </div>
-        )}
-        {diasLibres.length > 0 && (
-          <select
-            aria-label="Agregar día"
-            value=""
-            onChange={(e) => vm.agregarDia(e.target.value as DiaSemana)}
-          >
-            <option value="">+ Agregar día</option>
-            {diasLibres.map((dia) => (
-              <option key={dia}>{dia}</option>
-            ))}
-          </select>
-        )}
-      </div>
+      <EncabezadoRutina
+        key={rutina.id}
+        rutina={rutina}
+        rutinas={vm.rutinas}
+        alElegir={(id) => {
+          cerrar();
+          vm.elegir(id);
+        }}
+        alCrear={vm.crear}
+        alRenombrar={(nombre) => vm.renombrar(rutina.id, nombre)}
+        alMarcarFavorita={() => vm.marcarFavorita(rutina.id)}
+        alEliminar={() => vm.eliminar(rutina.id)}
+        alAgregarDia={(dia) => vm.agregarDia(rutina.id, dia)}
+        alRegistrar={() => ir("sesiones", "registrar")}
+      />
 
       {aviso}
 
@@ -177,7 +164,9 @@ export default function VistaRutina({ alVerEstadisticas }: { alVerEstadisticas: 
                             <Icono nombre="agregar" /> Agregar ejercicio
                           </button>
                         ) : (
-                          <span className="secundario">Para sumar más, cargalos en Ejercicios.</span>
+                          <button type="button" className="discreto" onClick={() => setAbierto({ tipo: "nuevo", diaId: dia.id })}>
+                            <Icono nombre="agregar" /> Cargar ejercicios
+                          </button>
                         )}
                       </td>
                     );
@@ -186,8 +175,19 @@ export default function VistaRutina({ alVerEstadisticas }: { alVerEstadisticas: 
               </tfoot>
             </table>
           </div>
-          <ResumenMusculos musculos={vm.resumen} cantidadDias={cantidadDias} alVerTodo={alVerEstadisticas} />
+          <ResumenMusculos musculos={vm.resumen} cantidadDias={cantidadDias} />
         </div>
+      )}
+
+      {abierto?.tipo === "nuevo" && (
+        <DialogoEjercicio
+          alCerrar={cerrar}
+          // Ya cargado, se pasa a elegir sus series y repeticiones.
+          alCrear={async () => {
+            await vm.recargar();
+            setAbierto({ tipo: "alta", diaId: abierto.diaId });
+          }}
+        />
       )}
     </section>
   );

@@ -20,6 +20,8 @@ pub struct EjercicioResumen {
     pub nombre: String,
     pub equipamiento: String,
     pub porcentajes: Vec<AsignacionPorcentaje>,
+    // La plantilla de su nombre. Vacía si el nombre es propio.
+    pub predeterminados: Vec<AsignacionPorcentaje>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -123,25 +125,28 @@ pub fn buscar_parecidos(conexion: &Connection, nombre: &str) -> Result<Vec<Nombr
 
 pub fn listar(conexion: &Connection) -> Result<Vec<EjercicioResumen>, ErrorApp> {
     let mut consulta = conexion.prepare(
-        "SELECT e.id, n.nombre, q.nombre
+        "SELECT e.id, n.nombre, q.nombre, n.id
          FROM ejercicios e
          JOIN nombres_ejercicio n ON n.id = e.nombre_ejercicio_id
          JOIN equipamientos q ON q.id = e.equipamiento_id
          ORDER BY n.nombre, q.nombre",
     )?;
     let filas = consulta.query_map([], |fila| {
-        Ok(EjercicioResumen {
+        let ejercicio = EjercicioResumen {
             id: fila.get(0)?,
             nombre: fila.get(1)?,
             equipamiento: fila.get(2)?,
             porcentajes: Vec::new(),
-        })
+            predeterminados: Vec::new(),
+        };
+        Ok((ejercicio, fila.get(3)?))
     })?;
 
     let mut ejercicios = Vec::new();
     for fila in filas {
-        let mut ejercicio = fila?;
+        let (mut ejercicio, nombre_ejercicio_id) = fila?;
         ejercicio.porcentajes = porcentajes::de_ejercicio(conexion, ejercicio.id)?;
+        ejercicio.predeterminados = porcentajes::predeterminados(conexion, nombre_ejercicio_id)?;
         ejercicios.push(ejercicio);
     }
     Ok(ejercicios)
@@ -197,7 +202,7 @@ pub fn editar_porcentajes(
     Ok(())
 }
 
-// No se elimina si tiene series registradas (se perdería historial) o si está en la rutina.
+// No se elimina si tiene series registradas (se perdería historial) o si está en alguna rutina.
 pub fn eliminar(conexion: &Connection, id: i64) -> Result<(), ErrorApp> {
     let nombre_ejercicio_id: Option<i64> = conexion
         .query_row(
@@ -224,7 +229,7 @@ pub fn eliminar(conexion: &Connection, id: i64) -> Result<(), ErrorApp> {
     let dias = rutina::dias_con_ejercicio(conexion, id)?;
     if !dias.is_empty() {
         return Err(ErrorApp::Validacion(format!(
-            "Está en la rutina ({}). Quitalo de ahí y después eliminalo",
+            "Está en una rutina ({}). Quitalo de ahí y después eliminalo",
             dias.join(", ")
         )));
     }

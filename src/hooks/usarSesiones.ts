@@ -1,21 +1,36 @@
 import { useEffect, useState } from "react";
+import type { EjercicioResumen } from "../modelos/ejercicio";
 import { mensajeDeError } from "../modelos/error";
 import { hoy, lunesDe, sumarDias } from "../modelos/fecha";
 import type { Rutina, RutinaDia } from "../modelos/rutina";
-import { esquemaSerie, type NuevaSesion, type SerieTexto, type Sesion } from "../modelos/sesion";
+import {
+  esquemaSerie,
+  estaVacia,
+  type NuevaSesion,
+  type SerieTexto,
+  type Sesion,
+  type UltimoRegistro,
+} from "../modelos/sesion";
+import { listarEjercicios } from "../servicios/ejercicios";
+import { obtenerPerfil } from "../servicios/perfil";
 import { obtenerRutina } from "../servicios/rutina";
-import { eliminarSesion, listarSesiones, registrarSesion } from "../servicios/sesiones";
+import {
+  eliminarSesion,
+  listarSesiones,
+  obtenerHistorialEjercicio,
+  registrarSesion,
+} from "../servicios/sesiones";
 
 // Lo escrito en el formulario, por id de ejercicio.
 export type SeriesPorEjercicio = Record<number, SerieTexto[]>;
-
-const estaVacia = (serie: SerieTexto) => serie.peso.trim() === "" && serie.repeticiones.trim() === "";
 
 // ViewModel de las sesiones: una semana (lunes a domingo) y el día elegido.
 // Las acciones devuelven el mensaje de error, o null si salió bien.
 export function usarSesiones() {
   const [fecha, setFecha] = useState(hoy);
   const [rutina, setRutina] = useState<Rutina | null>(null);
+  const [ejercicios, setEjercicios] = useState<EjercicioResumen[]>([]);
+  const [pesoPropioKg, setPesoPropioKg] = useState<number | null>(null);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +40,13 @@ export function usarSesiones() {
   useEffect(() => {
     // Si se cambia de semana rápido, se ignora la respuesta de la anterior.
     let vigente = true;
-    Promise.all([obtenerRutina(), listarSesiones(lunes, sumarDias(lunes, 6))])
-      .then(([actual, lista]) => {
+    Promise.all([obtenerRutina(), listarSesiones(lunes, sumarDias(lunes, 6)), listarEjercicios(), obtenerPerfil()])
+      .then(([actual, lista, disponibles, perfil]) => {
         if (!vigente) return;
         setRutina(actual);
         setSesiones(lista);
+        setEjercicios(disponibles);
+        setPesoPropioKg(perfil?.pesoKg ?? null);
         setError(null);
       })
       .catch((e) => vigente && setError(mensajeDeError(e)))
@@ -52,10 +69,36 @@ export function usarSesiones() {
     }
   };
 
+  // Después de cargar un ejercicio nuevo. Devuelve la lista para poder usarlo enseguida.
+  const recargarEjercicios = async (): Promise<EjercicioResumen[]> => {
+    try {
+      const disponibles = await listarEjercicios();
+      setEjercicios(disponibles);
+      return disponibles;
+    } catch (e) {
+      setError(mensajeDeError(e));
+      return ejercicios;
+    }
+  };
+
+  // Es solo una ayuda para cargar: si falla, se sigue sin ella.
+  const buscarUltimo = async (ejercicioId: number): Promise<UltimoRegistro | null> => {
+    try {
+      const historial = await obtenerHistorialEjercicio(ejercicioId);
+      return historial[historial.length - 1] ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   // Las filas vacías se ignoran: son series que no se hicieron.
-  const registrar = async (dia: RutinaDia, escrito: SeriesPorEjercicio): Promise<string | null> => {
+  const registrar = async (
+    dia: RutinaDia | null,
+    hechos: { ejercicioId: number; nombre: string }[],
+    escrito: SeriesPorEjercicio,
+  ): Promise<string | null> => {
     const series: NuevaSesion["series"] = [];
-    for (const { ejercicioId, nombre } of dia.ejercicios) {
+    for (const { ejercicioId, nombre } of hechos) {
       for (const [i, fila] of (escrito[ejercicioId] ?? []).entries()) {
         if (estaVacia(fila)) continue;
         const validada = esquemaSerie.safeParse(fila);
@@ -68,17 +111,21 @@ export function usarSesiones() {
       }
     }
     if (series.length === 0) return "Cargá al menos una serie";
-    return ejecutar(() => registrarSesion({ diaId: dia.id, fecha, series }));
+    return ejecutar(() => registrarSesion({ diaId: dia?.id ?? null, fecha, series }));
   };
 
   return {
     fecha,
     lunes,
     rutina,
+    ejercicios,
+    pesoPropioKg,
     sesiones,
     cargando,
     error,
     elegirFecha,
+    recargarEjercicios,
+    buscarUltimo,
     registrar,
     eliminar: (id: number) => ejecutar(() => eliminarSesion(id)),
   };

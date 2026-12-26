@@ -3,6 +3,8 @@ use rusqlite::{params, Connection};
 use super::catalogos;
 use super::ejercicios::{self, NuevoEjercicio};
 use super::porcentajes::{self, AsignacionPorcentaje};
+use super::rutina;
+use super::sesiones;
 use crate::bd;
 use crate::errores::ErrorApp;
 
@@ -222,4 +224,65 @@ fn un_nombre_propio_no_tiene_plantilla() {
     let conexion = bd_de_prueba();
     let id = ejercicios::crear_nombre_usuario(&conexion, "Remo en polea").unwrap();
     assert!(porcentajes::predeterminados(&conexion, id).unwrap().is_empty());
+}
+
+#[test]
+fn los_predeterminados_del_ejercicio_no_cambian_al_editar_sus_porcentajes() {
+    let conexion = bd_de_prueba();
+    let nuevo = NuevoEjercicio {
+        nombre_ejercicio_id: id_por_nombre(&conexion, "nombres_ejercicio", "Press banca"),
+        equipamiento_id: id_por_nombre(&conexion, "equipamientos", "barra"),
+        porcentajes: None,
+    };
+    let id = ejercicios::crear(&conexion, &nuevo).unwrap();
+    let original = ejercicios::listar(&conexion).unwrap()[0].porcentajes.len();
+    ejercicios::editar_porcentajes(&conexion, id, &[asignacion(&conexion, "pecho", 100)]).unwrap();
+
+    let editado = &ejercicios::listar(&conexion).unwrap()[0];
+    assert_eq!(editado.porcentajes.len(), 1);
+    assert_eq!(editado.predeterminados.len(), original);
+}
+
+#[test]
+fn la_migracion_2_conserva_la_rutina_y_la_deja_favorita() {
+    let conexion = Connection::open_in_memory().unwrap();
+    conexion.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    conexion.execute_batch(bd::MIGRACIONES[0].2).unwrap();
+    conexion.execute_batch("INSERT INTO rutinas (nombre) VALUES ('Mi rutina');").unwrap();
+    conexion.execute_batch(bd::MIGRACIONES[1].2).unwrap();
+    assert_eq!(rutina::obtener(&conexion, None).unwrap().unwrap().nombre, "Mi rutina");
+}
+
+#[test]
+fn la_migracion_3_conserva_las_sesiones_con_sus_series() {
+    let conexion = Connection::open_in_memory().unwrap();
+    conexion.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    conexion.execute_batch(bd::MIGRACIONES[0].2).unwrap();
+    conexion.execute_batch(bd::MIGRACIONES[1].2).unwrap();
+    conexion
+        .execute_batch(
+            "INSERT INTO rutinas (nombre, favorita) VALUES ('Fuerza', 1);
+             INSERT INTO rutina_dias (rutina_id, dia_semana) VALUES (1, 'lunes');
+             INSERT INTO ejercicios (nombre_ejercicio_id, equipamiento_id) VALUES (1, 2);
+             INSERT INTO entrenamientos (id, rutina_dia_id, fecha) VALUES (4, 1, '2026-01-05'), (7, 1, '2026-01-12');
+             INSERT INTO series (entrenamiento_id, ejercicio_id, numero_serie, peso_kg, repeticiones)
+             VALUES (4, 1, 1, 80, 10), (4, 1, 2, 82.5, 8), (7, 1, 1, 85, 6);",
+        )
+        .unwrap();
+
+    // Como en la app: dentro de una transacción y con las claves foráneas activas.
+    let transaccion = conexion.unchecked_transaction().unwrap();
+    transaccion.execute_batch(bd::MIGRACIONES[2].2).unwrap();
+    transaccion.commit().unwrap();
+
+    let guardadas = sesiones::listar(&conexion, "2026-01-01", "2026-01-31").unwrap();
+    assert_eq!(guardadas.iter().map(|s| s.id).collect::<Vec<_>>(), [4, 7]);
+    assert_eq!(guardadas[0].rutina.as_deref(), Some("Fuerza"));
+    assert_eq!(guardadas[0].dia_semana.as_deref(), Some("lunes"));
+    assert_eq!(guardadas[0].ejercicios[0].series.len(), 2);
+
+    // La referencia quedó bien: eliminar una sesión borra solo sus series.
+    sesiones::eliminar(&conexion, 4).unwrap();
+    let series: i64 = conexion.query_row("SELECT COUNT(*) FROM series", [], |fila| fila.get(0)).unwrap();
+    assert_eq!(series, 1);
 }

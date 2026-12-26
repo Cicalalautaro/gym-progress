@@ -32,9 +32,14 @@ export interface RutinaDia {
   ejercicios: RutinaEjercicio[];
 }
 
-export interface Rutina {
+export interface RutinaResumen {
   id: number;
   nombre: string;
+  // La activa: la que se abre primero y la que se ofrece al registrar una sesión.
+  favorita: boolean;
+}
+
+export interface Rutina extends RutinaResumen {
   dias: RutinaDia[];
 }
 

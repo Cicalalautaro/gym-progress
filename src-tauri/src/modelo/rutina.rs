@@ -1,18 +1,30 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use super::ejercicios::normalizar;
 use super::sesiones::{self, UltimoRegistro};
 use crate::errores::ErrorApp;
 
 // En el orden en que se muestran las columnas de la tabla.
 const DIAS_SEMANA: [&str; 7] = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
+const NO_EXISTE: &str = "Esa rutina ya no existe";
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rutina {
     pub id: i64,
     pub nombre: String,
+    pub favorita: bool,
     pub dias: Vec<RutinaDia>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RutinaResumen {
+    pub id: i64,
+    pub nombre: String,
+    pub favorita: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,13 +63,29 @@ pub enum Direccion {
     Abajo,
 }
 
-pub fn obtener(conexion: &Connection) -> Result<Option<Rutina>, ErrorApp> {
-    let rutina: Option<(i64, String)> = conexion
-        .query_row("SELECT id, nombre FROM rutinas ORDER BY id LIMIT 1", [], |fila| {
-            Ok((fila.get(0)?, fila.get(1)?))
-        })
+pub fn listar(conexion: &Connection) -> Result<Vec<RutinaResumen>, ErrorApp> {
+    let mut consulta = conexion.prepare("SELECT id, nombre, favorita FROM rutinas ORDER BY id")?;
+    let filas = consulta.query_map([], |fila| {
+        Ok(RutinaResumen { id: fila.get(0)?, nombre: fila.get(1)?, favorita: fila.get(2)? })
+    })?;
+
+    let mut rutinas = Vec::new();
+    for fila in filas {
+        rutinas.push(fila?);
+    }
+    Ok(rutinas)
+}
+
+// Sin id, la favorita.
+pub fn obtener(conexion: &Connection, id: Option<i64>) -> Result<Option<Rutina>, ErrorApp> {
+    let rutina: Option<(i64, String, bool)> = conexion
+        .query_row(
+            "SELECT id, nombre, favorita FROM rutinas WHERE id = ?1 OR (?1 IS NULL AND favorita = 1)",
+            params![id],
+            |fila| Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?)),
+        )
         .optional()?;
-    let Some((id, nombre)) = rutina else {
+    let Some((id, nombre, favorita)) = rutina else {
         return Ok(None);
     };
 
@@ -78,7 +106,7 @@ pub fn obtener(conexion: &Connection) -> Result<Option<Rutina>, ErrorApp> {
     }
     dias.sort_by_key(|dia| orden_en_semana(&dia.dia_semana));
 
-    Ok(Some(Rutina { id, nombre, dias }))
+    Ok(Some(Rutina { id, nombre, favorita, dias }))
 }
 
 fn ejercicios_del_dia(conexion: &Connection, dia_id: i64) -> Result<Vec<RutinaEjercicio>, ErrorApp> {
@@ -114,48 +142,82 @@ fn ejercicios_del_dia(conexion: &Connection, dia_id: i64) -> Result<Vec<RutinaEj
     Ok(ejercicios)
 }
 
+// Por ejemplo "lunes de Fuerza".
 pub fn dias_con_ejercicio(conexion: &Connection, ejercicio_id: i64) -> Result<Vec<String>, ErrorApp> {
     let mut consulta = conexion.prepare(
-        "SELECT d.dia_semana FROM rutina_ejercicios r
+        "SELECT u.id, d.dia_semana, u.nombre FROM rutina_ejercicios r
          JOIN rutina_dias d ON d.id = r.rutina_dia_id
+         JOIN rutinas u ON u.id = d.rutina_id
          WHERE r.ejercicio_id = ?1",
     )?;
-    let filas = consulta.query_map(params![ejercicio_id], |fila| fila.get(0))?;
+    let filas = consulta.query_map(params![ejercicio_id], |fila| {
+        Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?))
+    })?;
 
-    let mut dias: Vec<String> = Vec::new();
+    let mut dias: Vec<(i64, String, String)> = Vec::new();
     for fila in filas {
         dias.push(fila?);
     }
-    dias.sort_by_key(|dia| orden_en_semana(dia));
-    Ok(dias)
+    dias.sort_by_key(|(rutina_id, dia, _)| (*rutina_id, orden_en_semana(dia)));
+    Ok(dias.into_iter().map(|(_, dia, rutina)| format!("{dia} de {rutina}")).collect())
 }
 
 fn orden_en_semana(dia: &str) -> Option<usize> {
     DIAS_SEMANA.iter().position(|nombre| *nombre == dia)
 }
 
-// En v1 hay una sola rutina: se crea una vez y después se edita.
+// La primera queda como favorita.
 pub fn crear(conexion: &Connection, nombre: &str) -> Result<i64, ErrorApp> {
-    let nombre = validar_nombre(nombre)?;
-    if id_rutina(conexion)?.is_some() {
-        return Err(ErrorApp::Validacion("Ya existe una rutina: editala en lugar de crear otra".into()));
-    }
-    conexion.execute("INSERT INTO rutinas (nombre) VALUES (?1)", params![nombre])?;
+    let nombre = validar_nombre(conexion, nombre, None)?;
+    conexion.execute(
+        "INSERT INTO rutinas (nombre, favorita) VALUES (?1, NOT EXISTS (SELECT 1 FROM rutinas))",
+        params![nombre],
+    )?;
     Ok(conexion.last_insert_rowid())
 }
 
-pub fn renombrar(conexion: &Connection, nombre: &str) -> Result<(), ErrorApp> {
-    let nombre = validar_nombre(nombre)?;
-    let id = rutina_existente(conexion)?;
-    conexion.execute("UPDATE rutinas SET nombre = ?1 WHERE id = ?2", params![nombre, id])?;
+pub fn renombrar(conexion: &Connection, id: i64, nombre: &str) -> Result<(), ErrorApp> {
+    let nombre = validar_nombre(conexion, nombre, Some(id))?;
+    let editadas = conexion.execute("UPDATE rutinas SET nombre = ?1 WHERE id = ?2", params![nombre, id])?;
+    exigir_encontrado(editadas, NO_EXISTE)
+}
+
+pub fn marcar_favorita(conexion: &Connection, id: i64) -> Result<(), ErrorApp> {
+    // Hay una sola favorita: primero se desmarca la anterior. Si el id no existe, no queda nada a medias.
+    let transaccion = conexion.unchecked_transaction()?;
+    transaccion.execute("UPDATE rutinas SET favorita = 0 WHERE favorita = 1", [])?;
+    let marcadas = transaccion.execute("UPDATE rutinas SET favorita = 1 WHERE id = ?1", params![id])?;
+    exigir_encontrado(marcadas, NO_EXISTE)?;
+    transaccion.commit()?;
     Ok(())
 }
 
-pub fn agregar_dia(conexion: &Connection, dia_semana: &str) -> Result<i64, ErrorApp> {
+// Las sesiones registradas se conservan: no dependen de la rutina. Si era la favorita, pasa a serlo la más vieja.
+pub fn eliminar(conexion: &Connection, id: i64) -> Result<(), ErrorApp> {
+    let transaccion = conexion.unchecked_transaction()?;
+    let borradas = transaccion.execute("DELETE FROM rutinas WHERE id = ?1", params![id])?;
+    exigir_encontrado(borradas, NO_EXISTE)?;
+    transaccion.execute(
+        "UPDATE rutinas SET favorita = 1
+         WHERE id = (SELECT MIN(id) FROM rutinas) AND NOT EXISTS (SELECT 1 FROM rutinas WHERE favorita = 1)",
+        [],
+    )?;
+    transaccion.commit()?;
+    Ok(())
+}
+
+pub fn agregar_dia(conexion: &Connection, rutina_id: i64, dia_semana: &str) -> Result<i64, ErrorApp> {
     if !DIAS_SEMANA.contains(&dia_semana) {
         return Err(ErrorApp::Validacion(format!("\"{dia_semana}\" no es un día de la semana")));
     }
-    let rutina_id = rutina_existente(conexion)?;
+    let existe: bool = conexion.query_row(
+        "SELECT EXISTS(SELECT 1 FROM rutinas WHERE id = ?1)",
+        params![rutina_id],
+        |fila| fila.get(0),
+    )?;
+    if !existe {
+        return Err(ErrorApp::Validacion(NO_EXISTE.into()));
+    }
 
     let ya_existe: bool = conexion.query_row(
         "SELECT EXISTS(SELECT 1 FROM rutina_dias WHERE rutina_id = ?1 AND dia_semana = ?2)",
@@ -173,19 +235,7 @@ pub fn agregar_dia(conexion: &Connection, dia_semana: &str) -> Result<i64, Error
     Ok(conexion.last_insert_rowid())
 }
 
-// Un día con sesiones no se borra, para no perder historial.
 pub fn quitar_dia(conexion: &Connection, dia_id: i64) -> Result<(), ErrorApp> {
-    let tiene_sesiones: bool = conexion.query_row(
-        "SELECT EXISTS(SELECT 1 FROM entrenamientos WHERE rutina_dia_id = ?1)",
-        params![dia_id],
-        |fila| fila.get(0),
-    )?;
-    if tiene_sesiones {
-        return Err(ErrorApp::Validacion(
-            "Ese día tiene sesiones registradas y no se puede quitar".into(),
-        ));
-    }
-
     let borrados = conexion.execute("DELETE FROM rutina_dias WHERE id = ?1", params![dia_id])?;
     exigir_encontrado(borrados, "Ese día ya no está en la rutina")
 }
@@ -276,20 +326,15 @@ pub fn mover_ejercicio(conexion: &Connection, id: i64, direccion: Direccion) -> 
     Ok(())
 }
 
-fn id_rutina(conexion: &Connection) -> Result<Option<i64>, ErrorApp> {
-    Ok(conexion
-        .query_row("SELECT id FROM rutinas ORDER BY id LIMIT 1", [], |fila| fila.get(0))
-        .optional()?)
-}
-
-fn rutina_existente(conexion: &Connection) -> Result<i64, ErrorApp> {
-    id_rutina(conexion)?.ok_or_else(|| ErrorApp::Validacion("Primero creá la rutina".into()))
-}
-
-fn validar_nombre(nombre: &str) -> Result<&str, ErrorApp> {
+// Dos rutinas no pueden llamarse igual: no se distinguirían en el selector.
+fn validar_nombre<'a>(conexion: &Connection, nombre: &'a str, propia: Option<i64>) -> Result<&'a str, ErrorApp> {
     let nombre = nombre.trim();
     if nombre.is_empty() {
         return Err(ErrorApp::Validacion("El nombre no puede estar vacío".into()));
+    }
+    let clave = normalizar(nombre);
+    if listar(conexion)?.iter().any(|rutina| Some(rutina.id) != propia && normalizar(&rutina.nombre) == clave) {
+        return Err(ErrorApp::Validacion(format!("Ya hay una rutina que se llama \"{nombre}\"")));
     }
     Ok(nombre)
 }

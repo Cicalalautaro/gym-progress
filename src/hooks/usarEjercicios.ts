@@ -84,38 +84,39 @@ export function usarEjercicios() {
     }
   };
 
-  const agregar = async (datos: DatosAlta): Promise<boolean> => {
+  // Devuelve el id del ejercicio creado, o null si no se pudo.
+  const agregar = async (datos: DatosAlta): Promise<number | null> => {
     try {
       // Todo se valida antes de crear el nombre, para no dejar en el catálogo un nombre sin ejercicio.
       const nombre = esquemaNombreNuevo.safeParse(datos.nombreNuevo);
       if (datos.nombreExistenteId === null && !nombre.success) {
         setError(nombre.error.issues[0].message);
-        return false;
+        return null;
       }
       const equipamiento = esquemaEquipamiento.safeParse(datos.equipamientoId);
       if (!equipamiento.success) {
         setError(equipamiento.error.issues[0].message);
-        return false;
+        return null;
       }
       const porcentajes = esquemaPorcentajes.safeParse(datos.porcentajes);
       if (!porcentajes.success) {
         setError(porcentajes.error.issues[0].message);
-        return false;
+        return null;
       }
 
       const nombreEjercicioId =
         datos.nombreExistenteId ?? (await crearNombreEjercicio(datos.nombreNuevo.trim()));
-      await crearEjercicio({
+      const id = await crearEjercicio({
         nombreEjercicioId,
         equipamientoId: equipamiento.data,
         porcentajes: porcentajes.data,
       });
       setError(null);
       await recargar();
-      return true;
+      return id;
     } catch (e) {
       setError(mensajeDeError(e));
-      return false;
+      return null;
     }
   };
 

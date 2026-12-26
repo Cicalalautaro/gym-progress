@@ -4,7 +4,7 @@ const aTexto = (fecha: Date): string => {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
 };
 
-const aFecha = (texto: string): Date => {
+export const aFecha = (texto: string): Date => {
   const [anio, mes, dia] = texto.split("-").map(Number);
   return new Date(anio, mes - 1, dia);
 };
@@ -24,3 +24,12 @@ export const lunesDe = (texto: string): string => sumarDias(texto, -indiceDiaSem
 
 // "24/12"
 export const fechaCorta = (texto: string): string => texto.slice(5).split("-").reverse().join("/");
+
+// "24/12/2026"
+export const fechaCompleta = (texto: string): string => texto.split("-").reverse().join("/");
+
+export function edadDe(nacimiento: string): number {
+  const actual = hoy();
+  const anios = Number(actual.slice(0, 4)) - Number(nacimiento.slice(0, 4));
+  return actual.slice(5) < nacimiento.slice(5) ? anios - 1 : anios;
+}

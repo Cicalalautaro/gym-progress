@@ -22,12 +22,25 @@ export interface EjercicioRealizado {
 export interface Sesion {
   id: number;
   fecha: string;
-  diaSemana: DiaSemana;
+  // Como se llamaban al registrarla. null en una sesión sin rutina.
+  rutina: string | null;
+  diaSemana: DiaSemana | null;
   ejercicios: EjercicioRealizado[];
 }
 
+// Lo hecho de un ejercicio en una sesión.
+export interface RegistroEjercicio {
+  sesionId: number;
+  fecha: string;
+  series: Serie[];
+  pesoMaximoKg: number;
+  volumenKg: number;
+  repeticiones: number;
+}
+
 export interface NuevaSesion {
-  diaId: number;
+  // null: sesión sin rutina.
+  diaId: number | null;
   fecha: string;
   series: (Serie & { ejercicioId: number })[];
 }
@@ -37,6 +50,9 @@ export interface SerieTexto {
   peso: string;
   repeticiones: string;
 }
+
+export const estaVacia = (serie: SerieTexto): boolean =>
+  serie.peso.trim() === "" && serie.repeticiones.trim() === "";
 
 export const esquemaSerie = z.object({
   peso: z

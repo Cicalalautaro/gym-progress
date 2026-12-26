@@ -90,6 +90,25 @@
   --exito: #18703c;
 }
 
+/* Colores de los gráficos con varias partes. Se eligieron para distinguirse entre sí, también con daltonismo. */
+:root {
+  --serie-1: #338ced;
+  --serie-2: #e76624;
+  --serie-3: #00a888;
+  --serie-4: #d28e05;
+  --serie-5: #e24d8b;
+  --serie-6: #0aac23;
+  --serie-otros: #7d8590;
+}
+:root[data-tema="claro"] {
+  --serie-1: #257de0;
+  --serie-2: #f47230;
+  --serie-3: #00b894;
+  --serie-4: #f2a600;
+  --serie-5: #ee7fac;
+  --serie-6: #008a17;
+}
+
 * { box-sizing: border-box; }
 
 body { margin: 0; background: var(--fondo); color: var(--texto); transition: background-color 0.2s; font: 15px/1.45 system-ui, sans-serif; }
@@ -97,6 +116,7 @@ main { padding: 24px; overflow-x: clip; }
 .cabecera { display: flex; justify-content: space-between; align-items: flex-start; }
 h1 { margin: 0 0 12px; font-size: 24px; }
 h2 { margin: 0; font-size: 19px; }
+h3 { margin: 0; font-size: 15px; }
 
 button, input, select {
   min-height: 36px;
@@ -161,6 +181,9 @@ button.icono.borrar:hover:not(:disabled) {
   color: var(--error);
 }
 
+button.icono[aria-pressed="true"] { color: var(--acento); }
+button.icono[aria-pressed="true"] .dibujo { fill: currentColor; }
+
 .dibujo {
   flex: none;
   width: 17px;
@@ -176,7 +199,7 @@ button.icono.borrar:hover:not(:disabled) {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--cantidad), 1fr);
-  width: min(100%, 520px);
+  width: min(100%, 640px);
   margin-bottom: 24px;
   padding: 4px;
   border: 1px solid var(--borde);
@@ -252,7 +275,6 @@ td .acciones { gap: 2px; margin: 4px 0 0 -8px; }
   .con-resumen > .desplazable, .con-resumen > .resumen { flex: none; }
 }
 .resumen { display: grid; gap: 10px; background: var(--superficie); }
-.resumen h3 { margin: 0; font-size: 15px; }
 .resumen-linea { justify-content: space-between; flex-wrap: wrap; }
 .barra { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--borde); }
 .barra > div {
@@ -278,6 +300,49 @@ td .acciones { gap: 2px; margin: 4px 0 0 -8px; }
 .sesion fieldset { margin: 0; padding: 8px 12px 12px; border: 1px solid var(--borde); border-radius: 8px; }
 .series { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 8px; }
 .series input { width: 66px; }
+
+.atajo { display: grid; gap: 10px; justify-items: start; margin-top: 12px; }
+.elegir-rutina { font-size: 17px; font-weight: 600; }
+button.suelto { margin-left: 0; }
+button.a-la-derecha { margin-left: auto; }
+
+.secciones { display: grid; gap: 28px; }
+.secciones .grilla { margin-top: 12px; }
+.pastel { display: flex; align-items: center; gap: 24px; }
+.torta { flex: 0 0 180px; height: 180px; }
+.torta :focus { outline: none; }
+.leyenda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.muestra { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+
+.perfil { display: grid; gap: 20px; max-width: 760px; }
+.perfil p { margin: 4px 0 10px; }
+.datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.datos label { font-size: 13px; color: var(--secundario); }
+.datos input, .datos select { width: 100%; margin-top: 4px; color: var(--texto); font-size: 15px; }
+.metas { display: grid; gap: 8px; justify-items: start; }
+.metas select { width: 260px; }
+.metas input { width: 80px; }
+
+dialog {
+  width: min(760px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 20px 22px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--fondo);
+  color: var(--texto);
+}
+dialog[open] { animation: aparecer 0.22s cubic-bezier(0.2, 0.7, 0.3, 1); }
+dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+@keyframes aparecer { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+dialog .tarjeta.alta { max-width: none; margin: 14px 0 0; padding: 0; border: 0; }
+.metricas { margin: 14px 0 10px; }
+.metricas button[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
+.grafico { height: 260px; margin: 12px 0; font-size: 12px; }
+.globo { padding: 8px 12px; border: 1px solid var(--borde); border-radius: 9px; background: var(--superficie); }
+.registros { width: 100%; }
+.registros th, .registros td { padding: 7px 12px; }
+.registros th:first-child { width: 120px; }
 
 /* Si el sistema pide menos movimiento, se respeta. */
 @media (prefers-reduced-motion: reduce) {

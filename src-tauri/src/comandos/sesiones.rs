@@ -2,7 +2,7 @@ use tauri::State;
 
 use super::bloquear;
 use crate::errores::ErrorApp;
-use crate::modelo::sesiones::{self, NuevaSesion, Sesion};
+use crate::modelo::sesiones::{self, NuevaSesion, RegistroEjercicio, Sesion};
 use crate::EstadoBd;
 
 #[tauri::command]
@@ -25,4 +25,13 @@ pub fn listar_sesiones(
 pub fn eliminar_sesion(estado: State<'_, EstadoBd>, id: i64) -> Result<(), ErrorApp> {
     let conexion = bloquear(&estado)?;
     sesiones::eliminar(&conexion, id)
+}
+
+#[tauri::command]
+pub fn obtener_historial_ejercicio(
+    estado: State<'_, EstadoBd>,
+    ejercicio_id: i64,
+) -> Result<Vec<RegistroEjercicio>, ErrorApp> {
+    let conexion = bloquear(&estado)?;
+    sesiones::historial(&conexion, ejercicio_id)
 }

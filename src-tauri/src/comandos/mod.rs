@@ -9,6 +9,7 @@ use crate::EstadoBd;
 pub mod catalogos;
 pub mod ejercicios;
 pub mod estadisticas;
+pub mod perfil;
 pub mod rutina;
 pub mod sesiones;
 

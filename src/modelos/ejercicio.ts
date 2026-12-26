@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// El equipamiento de los ejercicios en los que se levanta el propio cuerpo.
+export const PROPIO_PESO = "propio peso";
+
 // Espejo de los structs de Rust (serde camelCase).
 export interface NombreEjercicio {
   id: number;
@@ -29,6 +32,8 @@ export interface EjercicioResumen {
   nombre: string;
   equipamiento: string;
   porcentajes: AsignacionPorcentaje[];
+  // La plantilla de su nombre. Vacía si el nombre es propio.
+  predeterminados: AsignacionPorcentaje[];
 }
 
 // Una fila del editor de porcentajes, antes de validar.

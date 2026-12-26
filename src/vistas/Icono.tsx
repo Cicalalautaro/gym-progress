@@ -7,6 +7,9 @@ const TRAZOS = {
   editar: "M4 20h4L19 9l-4-4L4 16v4M13 7l4 4",
   borrar: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   agregar: "M12 5v14M5 12h14",
+  historial: "M4 4v16h16M8 15l4-5 3 3 5-7",
+  favorita: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z",
+  cerrar: "M6 6l12 12M18 6L6 18",
 };
 
 export type NombreIcono = keyof typeof TRAZOS;

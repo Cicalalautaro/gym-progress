@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { aFilas } from "../hooks/usarEjercicios";
 import type { EjercicioResumen, FilaPorcentaje, GrupoMuscular } from "../modelos/ejercicio";
+import BotonHistorial from "./BotonHistorial";
 import BotonIcono from "./BotonIcono";
 import EditorPorcentajes from "./EditorPorcentajes";
 
@@ -60,6 +61,11 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
         ) : (
           !filas && (
             <span className="fila">
+              <BotonHistorial
+                ejercicioId={ejercicio.id}
+                nombre={ejercicio.nombre}
+                equipamiento={ejercicio.equipamiento}
+              />
               <BotonIcono
                 icono="editar"
                 descripcion={`Editar músculos de ${ejercicio.nombre}`}
@@ -98,6 +104,16 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
           <button type="button" onClick={cerrar}>
             Cancelar
           </button>
+          {ejercicio.predeterminados.length > 0 && (
+            <button
+              type="button"
+              className="discreto a-la-derecha"
+              disabled={JSON.stringify(filas) === JSON.stringify(aFilas(ejercicio.predeterminados))}
+              onClick={() => setFilas(aFilas(ejercicio.predeterminados))}
+            >
+              Volver a los valores originales
+            </button>
+          )}
         </div>
       )}
     </li>

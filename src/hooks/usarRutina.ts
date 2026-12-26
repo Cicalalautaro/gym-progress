@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EjercicioResumen } from "../modelos/ejercicio";
 import { mensajeDeError } from "../modelos/error";
 import type { TrabajoMusculo } from "../modelos/estadisticas";
@@ -9,6 +9,7 @@ import {
   type Objetivos,
   type ObjetivosTexto,
   type Rutina,
+  type RutinaResumen,
 } from "../modelos/rutina";
 import { listarEjercicios } from "../servicios/ejercicios";
 import { obtenerResumenRutina } from "../servicios/estadisticas";
@@ -16,6 +17,9 @@ import * as servicio from "../servicios/rutina";
 
 // ViewModel de la rutina. Cada acción devuelve true si se guardó.
 export function usarRutina() {
+  // La que se está mirando. null = la favorita.
+  const elegida = useRef<number | null>(null);
+  const [rutinas, setRutinas] = useState<RutinaResumen[]>([]);
   const [rutina, setRutina] = useState<Rutina | null>(null);
   const [ejercicios, setEjercicios] = useState<EjercicioResumen[]>([]);
   const [resumen, setResumen] = useState<TrabajoMusculo[]>([]);
@@ -23,11 +27,13 @@ export function usarRutina() {
   const [error, setError] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
-    const [actual, disponibles, musculos] = await Promise.all([
-      servicio.obtenerRutina(),
+    const [todas, actual, disponibles, musculos] = await Promise.all([
+      servicio.listarRutinas(),
+      servicio.obtenerRutina(elegida.current),
       listarEjercicios(),
-      obtenerResumenRutina(),
+      obtenerResumenRutina(elegida.current),
     ]);
+    setRutinas(todas);
     setRutina(actual);
     setEjercicios(disponibles);
     setResumen(musculos);
@@ -64,14 +70,30 @@ export function usarRutina() {
   };
 
   return {
+    rutinas,
     rutina,
     ejercicios,
     resumen,
     cargando,
     error,
-    crear: (nombre: string) => ejecutar(() => servicio.crearRutina(nombre)),
-    renombrar: (nombre: string) => ejecutar(() => servicio.renombrarRutina(nombre)),
-    agregarDia: (dia: DiaSemana) => ejecutar(() => servicio.agregarDia(dia)),
+    recargar: () => ejecutar(async () => {}),
+    elegir: (id: number) =>
+      ejecutar(async () => {
+        elegida.current = id;
+      }),
+    // La rutina nueva queda abierta para cargarla.
+    crear: (nombre: string) =>
+      ejecutar(async () => {
+        elegida.current = await servicio.crearRutina(nombre);
+      }),
+    renombrar: (id: number, nombre: string) => ejecutar(() => servicio.renombrarRutina(id, nombre)),
+    marcarFavorita: (id: number) => ejecutar(() => servicio.marcarFavorita(id)),
+    eliminar: (id: number) =>
+      ejecutar(async () => {
+        await servicio.eliminarRutina(id);
+        elegida.current = null;
+      }),
+    agregarDia: (rutinaId: number, dia: DiaSemana) => ejecutar(() => servicio.agregarDia(rutinaId, dia)),
     quitarDia: (diaId: number) => ejecutar(() => servicio.quitarDia(diaId)),
     agregarEjercicio: (diaId: number, ejercicioId: number, texto: ObjetivosTexto) =>
       conObjetivos(texto, (o) => servicio.agregarEjercicio(diaId, ejercicioId, o)),

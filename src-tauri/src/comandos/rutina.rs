@@ -2,13 +2,19 @@ use tauri::State;
 
 use super::bloquear;
 use crate::errores::ErrorApp;
-use crate::modelo::rutina::{self, Direccion, Objetivos, Rutina};
+use crate::modelo::rutina::{self, Direccion, Objetivos, Rutina, RutinaResumen};
 use crate::EstadoBd;
 
 #[tauri::command]
-pub fn obtener_rutina(estado: State<'_, EstadoBd>) -> Result<Option<Rutina>, ErrorApp> {
+pub fn listar_rutinas(estado: State<'_, EstadoBd>) -> Result<Vec<RutinaResumen>, ErrorApp> {
     let conexion = bloquear(&estado)?;
-    rutina::obtener(&conexion)
+    rutina::listar(&conexion)
+}
+
+#[tauri::command]
+pub fn obtener_rutina(estado: State<'_, EstadoBd>, id: Option<i64>) -> Result<Option<Rutina>, ErrorApp> {
+    let conexion = bloquear(&estado)?;
+    rutina::obtener(&conexion, id)
 }
 
 #[tauri::command]
@@ -18,15 +24,31 @@ pub fn crear_rutina(estado: State<'_, EstadoBd>, nombre: String) -> Result<i64, 
 }
 
 #[tauri::command]
-pub fn renombrar_rutina(estado: State<'_, EstadoBd>, nombre: String) -> Result<(), ErrorApp> {
+pub fn renombrar_rutina(estado: State<'_, EstadoBd>, id: i64, nombre: String) -> Result<(), ErrorApp> {
     let conexion = bloquear(&estado)?;
-    rutina::renombrar(&conexion, &nombre)
+    rutina::renombrar(&conexion, id, &nombre)
 }
 
 #[tauri::command]
-pub fn agregar_dia_rutina(estado: State<'_, EstadoBd>, dia_semana: String) -> Result<i64, ErrorApp> {
+pub fn marcar_rutina_favorita(estado: State<'_, EstadoBd>, id: i64) -> Result<(), ErrorApp> {
     let conexion = bloquear(&estado)?;
-    rutina::agregar_dia(&conexion, &dia_semana)
+    rutina::marcar_favorita(&conexion, id)
+}
+
+#[tauri::command]
+pub fn eliminar_rutina(estado: State<'_, EstadoBd>, id: i64) -> Result<(), ErrorApp> {
+    let conexion = bloquear(&estado)?;
+    rutina::eliminar(&conexion, id)
+}
+
+#[tauri::command]
+pub fn agregar_dia_rutina(
+    estado: State<'_, EstadoBd>,
+    rutina_id: i64,
+    dia_semana: String,
+) -> Result<i64, ErrorApp> {
+    let conexion = bloquear(&estado)?;
+    rutina::agregar_dia(&conexion, rutina_id, &dia_semana)
 }
 
 #[tauri::command]

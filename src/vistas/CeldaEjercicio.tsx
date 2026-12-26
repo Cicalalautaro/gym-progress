@@ -1,6 +1,7 @@
 import { fechaCorta } from "../modelos/fecha";
 import type { Direccion, RutinaEjercicio } from "../modelos/rutina";
 import { describirSeries } from "../modelos/sesion";
+import BotonHistorial from "./BotonHistorial";
 import BotonIcono from "./BotonIcono";
 
 interface Props {
@@ -41,6 +42,7 @@ export default function CeldaEjercicio({ ejercicio, esPrimero, esUltimo, alMover
           deshabilitado={esUltimo}
           alPulsar={() => alMover("abajo")}
         />
+        <BotonHistorial ejercicioId={ejercicio.ejercicioId} nombre={nombre} equipamiento={equipamiento} />
         <BotonIcono icono="editar" descripcion={`Editar objetivos de ${nombre}`} alPulsar={alEditar} />
         <BotonIcono icono="borrar" descripcion={`Quitar ${nombre} de este día`} alPulsar={alQuitar} />
       </div>

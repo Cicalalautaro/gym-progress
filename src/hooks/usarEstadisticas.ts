@@ -1,19 +1,32 @@
 import { useEffect, useState } from "react";
 import { mensajeDeError } from "../modelos/error";
 import type { TrabajoMusculo } from "../modelos/estadisticas";
-import { obtenerResumenRutina } from "../servicios/estadisticas";
+import type { Marca, Perfil } from "../modelos/perfil";
+import { obtenerResumenEntrenado } from "../servicios/estadisticas";
+import { obtenerMarcas, obtenerPerfil } from "../servicios/perfil";
 
+export const DIAS_ENTRENADOS = 30;
+
+interface Datos {
+  entrenado: TrabajoMusculo[];
+  marcas: Marca[];
+  perfil: Perfil | null;
+}
+
+// datos es null mientras carga.
 export function usarEstadisticas() {
-  const [musculos, setMusculos] = useState<TrabajoMusculo[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    obtenerResumenRutina()
-      .then(setMusculos)
-      .catch((e) => setError(mensajeDeError(e)))
-      .finally(() => setCargando(false));
+    Promise.all([
+      obtenerResumenEntrenado(DIAS_ENTRENADOS),
+      obtenerMarcas(),
+      obtenerPerfil(),
+    ])
+      .then(([entrenado, marcas, perfil]) => setDatos({ entrenado, marcas, perfil }))
+      .catch((e) => setError(mensajeDeError(e)));
   }, []);
 
-  return { musculos, cargando, error };
+  return { datos, error };
 }

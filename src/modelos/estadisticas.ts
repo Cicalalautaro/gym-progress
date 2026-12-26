@@ -4,5 +4,7 @@ export interface TrabajoMusculo {
   nombre: string;
   ejercicios: number;
   series: number;
+  // Series repartidas según el porcentaje de cada ejercicio: sirven para comparar partes de un total.
+  seriesRepartidas: number;
   subgrupos: TrabajoMusculo[];
 }

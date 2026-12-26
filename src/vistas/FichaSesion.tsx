@@ -15,7 +15,10 @@ export default function FichaSesion({ sesion, alEliminar }: Props) {
   return (
     <li className="tarjeta">
       <div className="fila entre">
-        <strong>Rutina del {sesion.diaSemana}</strong>
+        <span>
+          <strong>{sesion.diaSemana ? `Rutina del ${sesion.diaSemana}` : "Sesión sin rutina"}</strong>
+          {sesion.rutina && <span className="secundario"> · {sesion.rutina}</span>}
+        </span>
         {confirmando ? (
           <span className="fila">
             <button type="button" className="peligro" onClick={async () => setError(await alEliminar())}>
