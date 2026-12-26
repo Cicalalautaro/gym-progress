@@ -5,7 +5,12 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // Cargo escribe y bloquea archivos en src-tauri/target; si Vite los vigila, falla con EBUSY en Windows.
+    watch: { ignored: ["**/src-tauri/**"] },
+  },
   envPrefix: ["VITE_", "TAURI_"],
   build: { target: "es2021", minify: "esbuild", sourcemap: false },
 });

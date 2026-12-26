@@ -1,34 +1,115 @@
 import { useCallback, useEffect, useState } from "react";
-import { esquemaNuevoEjercicio, type Ejercicio, type Equipamiento, type NuevoEjercicio } from "../modelos/ejercicio";
-import { crearEjercicio, listarEjercicios, listarEquipamientos } from "../servicios/ejercicios";
+import {
+  esquemaEquipamiento,
+  esquemaNombreNuevo,
+  esquemaPorcentajes,
+  type AsignacionPorcentaje,
+  type EjercicioResumen,
+  type Equipamiento,
+  type FilaPorcentaje,
+  type GrupoMuscular,
+  type NombreEjercicio,
+} from "../modelos/ejercicio";
+import { mensajeDeError } from "../modelos/error";
+import {
+  buscarNombresParecidos,
+  crearEjercicio,
+  crearNombreEjercicio,
+  editarPorcentajesEjercicio,
+  eliminarEjercicio,
+  listarEjercicios,
+  listarEquipamientos,
+  listarGruposMusculares,
+  listarNombresEjercicio,
+  obtenerPorcentajesPredeterminados,
+} from "../servicios/ejercicios";
+
+export interface DatosAlta {
+  nombreExistenteId: number | null;
+  nombreNuevo: string;
+  equipamientoId: number;
+  porcentajes: FilaPorcentaje[];
+}
+
+export const aFilas = (porcentajes: AsignacionPorcentaje[]): FilaPorcentaje[] =>
+  porcentajes.map((p) => ({
+    grupoMuscularId: String(p.grupoMuscularId),
+    porcentaje: String(p.porcentaje),
+  }));
 
 // ViewModel: pide datos al backend, valida la entrada y expone el estado a la vista.
 export function usarEjercicios() {
-  const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
+  const [ejercicios, setEjercicios] = useState<EjercicioResumen[]>([]);
+  const [nombres, setNombres] = useState<NombreEjercicio[]>([]);
   const [equipamientos, setEquipamientos] = useState<Equipamiento[]>([]);
+  const [grupos, setGrupos] = useState<GrupoMuscular[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     try {
-      setEjercicios(await listarEjercicios());
+      const [ej, nom, eq, gr] = await Promise.all([
+        listarEjercicios(),
+        listarNombresEjercicio(),
+        listarEquipamientos(),
+        listarGruposMusculares(),
+      ]);
+      setEjercicios(ej);
+      setNombres(nom);
+      setEquipamientos(eq);
+      setGrupos(gr);
     } catch (e) {
       setError(mensajeDeError(e));
     }
   }, []);
 
   useEffect(() => {
-    listarEquipamientos().then(setEquipamientos).catch((e) => setError(mensajeDeError(e)));
     recargar();
   }, [recargar]);
 
-  const agregar = async (datos: NuevoEjercicio): Promise<boolean> => {
-    const validado = esquemaNuevoEjercicio.safeParse(datos);
-    if (!validado.success) {
-      setError(validado.error.issues[0].message);
-      return false;
-    }
+  const buscarParecidos = useCallback(async (texto: string): Promise<NombreEjercicio[]> => {
     try {
-      await crearEjercicio(validado.data);
+      return await buscarNombresParecidos(texto);
+    } catch (e) {
+      setError(mensajeDeError(e));
+      return [];
+    }
+  }, []);
+
+  const buscarPlantilla = async (nombreEjercicioId: number): Promise<FilaPorcentaje[]> => {
+    try {
+      return aFilas(await obtenerPorcentajesPredeterminados(nombreEjercicioId));
+    } catch (e) {
+      setError(mensajeDeError(e));
+      return [];
+    }
+  };
+
+  const agregar = async (datos: DatosAlta): Promise<boolean> => {
+    try {
+      // Todo se valida antes de crear el nombre, para no dejar en el catálogo un nombre sin ejercicio.
+      const nombre = esquemaNombreNuevo.safeParse(datos.nombreNuevo);
+      if (datos.nombreExistenteId === null && !nombre.success) {
+        setError(nombre.error.issues[0].message);
+        return false;
+      }
+      const equipamiento = esquemaEquipamiento.safeParse(datos.equipamientoId);
+      if (!equipamiento.success) {
+        setError(equipamiento.error.issues[0].message);
+        return false;
+      }
+      const porcentajes = esquemaPorcentajes.safeParse(datos.porcentajes);
+      if (!porcentajes.success) {
+        setError(porcentajes.error.issues[0].message);
+        return false;
+      }
+
+      const nombreEjercicioId =
+        datos.nombreExistenteId ?? (await crearNombreEjercicio(datos.nombreNuevo.trim()));
+      await crearEjercicio({
+        nombreEjercicioId,
+        equipamientoId: equipamiento.data,
+        porcentajes: porcentajes.data,
+      });
       setError(null);
       await recargar();
       return true;
@@ -38,13 +119,39 @@ export function usarEjercicios() {
     }
   };
 
-  return { ejercicios, equipamientos, error, agregar };
-}
+  // Devuelve el mensaje de error, o null si se guardó. Cada ficha muestra el suyo.
+  const editarPorcentajes = async (id: number, filas: FilaPorcentaje[]): Promise<string | null> => {
+    const porcentajes = esquemaPorcentajes.safeParse(filas);
+    if (!porcentajes.success) return porcentajes.error.issues[0].message;
+    try {
+      await editarPorcentajesEjercicio(id, porcentajes.data);
+      await recargar();
+      return null;
+    } catch (e) {
+      return mensajeDeError(e);
+    }
+  };
 
-// Los errores de Rust llegan como { tipo, mensaje }.
-function mensajeDeError(e: unknown): string {
-  if (typeof e === "object" && e !== null && "mensaje" in e) {
-    return String((e as { mensaje: unknown }).mensaje);
-  }
-  return String(e);
+  const eliminar = async (id: number): Promise<string | null> => {
+    try {
+      await eliminarEjercicio(id);
+      await recargar();
+      return null;
+    } catch (e) {
+      return mensajeDeError(e);
+    }
+  };
+
+  return {
+    ejercicios,
+    nombres,
+    equipamientos,
+    grupos,
+    error,
+    buscarParecidos,
+    buscarPlantilla,
+    agregar,
+    editarPorcentajes,
+    eliminar,
+  };
 }

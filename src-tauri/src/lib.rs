@@ -22,8 +22,28 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             comandos::catalogos::listar_equipamientos,
+            comandos::catalogos::listar_grupos_musculares,
             comandos::ejercicios::listar_ejercicios,
             comandos::ejercicios::crear_ejercicio,
+            comandos::ejercicios::listar_nombres_ejercicio,
+            comandos::ejercicios::crear_nombre_ejercicio,
+            comandos::ejercicios::buscar_nombres_parecidos,
+            comandos::ejercicios::obtener_porcentajes_predeterminados,
+            comandos::ejercicios::editar_porcentajes_ejercicio,
+            comandos::ejercicios::eliminar_ejercicio,
+            comandos::estadisticas::obtener_resumen_rutina,
+            comandos::rutina::obtener_rutina,
+            comandos::rutina::crear_rutina,
+            comandos::rutina::renombrar_rutina,
+            comandos::rutina::agregar_dia_rutina,
+            comandos::rutina::quitar_dia_rutina,
+            comandos::rutina::agregar_ejercicio_rutina,
+            comandos::rutina::editar_objetivos_rutina,
+            comandos::rutina::quitar_ejercicio_rutina,
+            comandos::rutina::mover_ejercicio_rutina,
+            comandos::sesiones::registrar_sesion,
+            comandos::sesiones::listar_sesiones,
+            comandos::sesiones::eliminar_sesion,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");

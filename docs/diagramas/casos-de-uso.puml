@@ -21,5 +21,12 @@ Usuario --> Registrar_Ejercicio
 Usuario --> Editar_Ejercicio
 
 Registrar_Ejercicio ..> Crear_Rutina : <<extend>>
-Registrar_Ejercicio ..> Registrar_Sesion : <<extend>>
+note right of Crear_Rutina
+  En v1 existe una sola rutina.
+end note
+
+note right of Registrar_Sesion
+  Siempre sobre un día de la rutina.
+  No se agregan ejercicios sueltos.
+end note
 @enduml

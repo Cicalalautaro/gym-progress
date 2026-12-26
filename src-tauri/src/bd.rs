@@ -16,7 +16,7 @@ pub fn abrir(ruta: &Path) -> rusqlite::Result<Connection> {
     Ok(conexion)
 }
 
-fn aplicar_migraciones(conexion: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn aplicar_migraciones(conexion: &Connection) -> rusqlite::Result<()> {
     conexion.execute_batch(
         "CREATE TABLE IF NOT EXISTS migraciones_aplicadas (
             version      INTEGER PRIMARY KEY,
