@@ -8,20 +8,33 @@ import EditorPorcentajes from "./EditorPorcentajes";
 interface Props {
   ejercicio: EjercicioResumen;
   grupos: GrupoMuscular[];
+  // El ejercicio cuyos músculos se ven en el cuerpo.
+  elegido: boolean;
+  alElegir: () => void;
+  // null = no se está editando.
+  filas: FilaPorcentaje[] | null;
+  alCambiarFilas: (filas: FilaPorcentaje[] | null) => void;
   // Devuelven el mensaje de error, o null si salió bien.
   alGuardar: (filas: FilaPorcentaje[]) => Promise<string | null>;
   alEliminar: () => Promise<string | null>;
 }
 
-export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alEliminar }: Props) {
-  // null = no se está editando.
-  const [filas, setFilas] = useState<FilaPorcentaje[] | null>(null);
+export default function FichaEjercicio({
+  ejercicio,
+  grupos,
+  elegido,
+  alElegir,
+  filas,
+  alCambiarFilas,
+  alGuardar,
+  alEliminar,
+}: Props) {
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nombreGrupo = (id: number) => grupos.find((g) => g.id === id)?.nombre;
 
   const cerrar = () => {
-    setFilas(null);
+    alCambiarFilas(null);
     setConfirmando(false);
     setError(null);
   };
@@ -43,12 +56,12 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
   };
 
   return (
-    <li className="tarjeta">
+    <li className={`tarjeta ficha ${elegido ? "elegida" : ""} ${filas ? "" : "elegible"}`}>
       <div className="fila entre">
-        <span>
+        <button type="button" className="elegir" aria-pressed={elegido} onClick={alElegir}>
           <strong>{ejercicio.nombre}</strong>
-          <span className="secundario"> · {ejercicio.equipamiento}</span>
-        </span>
+          <span className="secundario">· {ejercicio.equipamiento}</span>
+        </button>
         {confirmando ? (
           <span className="fila">
             <button type="button" className="peligro" onClick={eliminar}>
@@ -71,7 +84,7 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
                 descripcion={`Editar músculos de ${ejercicio.nombre}`}
                 alPulsar={() => {
                   setError(null);
-                  setFilas(aFilas(ejercicio.porcentajes));
+                  alCambiarFilas(aFilas(ejercicio.porcentajes));
                 }}
               />
               <BotonIcono
@@ -87,7 +100,7 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
         )}
       </div>
       {filas ? (
-        <EditorPorcentajes grupos={grupos} filas={filas} alCambiar={setFilas} />
+        <EditorPorcentajes grupos={grupos} filas={filas} alCambiar={alCambiarFilas} />
       ) : (
         <div className="secundario">
           {ejercicio.porcentajes
@@ -109,7 +122,7 @@ export default function FichaEjercicio({ ejercicio, grupos, alGuardar, alElimina
               type="button"
               className="discreto a-la-derecha"
               disabled={JSON.stringify(filas) === JSON.stringify(aFilas(ejercicio.predeterminados))}
-              onClick={() => setFilas(aFilas(ejercicio.predeterminados))}
+              onClick={() => alCambiarFilas(aFilas(ejercicio.predeterminados))}
             >
               Volver a los valores originales
             </button>

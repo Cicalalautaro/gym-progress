@@ -20,6 +20,7 @@ export default function Navegacion<Id extends string>({ pantallas, actual, alEle
         <button
           key={id}
           type="button"
+          data-tutorial={id}
           aria-current={actual === id ? "page" : undefined}
           onClick={() => alElegir(id)}
         >

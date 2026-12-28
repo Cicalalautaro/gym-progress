@@ -7,6 +7,7 @@ pub(crate) const MIGRACIONES: &[(i64, &str, &str)] = &[
     (1, "esquema inicial", include_str!("../migrations/0001_init.sql")),
     (2, "varias rutinas y perfil", include_str!("../migrations/0002_rutinas_y_perfil.sql")),
     (3, "sesiones independientes de la rutina", include_str!("../migrations/0003_sesiones_independientes.sql")),
+    (4, "metas con series y repeticiones", include_str!("../migrations/0004_metas_con_series.sql")),
 ];
 
 pub fn abrir(ruta: &Path) -> rusqlite::Result<Connection> {

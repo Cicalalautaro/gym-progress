@@ -11,6 +11,7 @@ import {
   type NombreEjercicio,
 } from "../modelos/ejercicio";
 import { mensajeDeError } from "../modelos/error";
+import type { Sexo } from "../modelos/perfil";
 import {
   buscarNombresParecidos,
   crearEjercicio,
@@ -23,6 +24,7 @@ import {
   listarNombresEjercicio,
   obtenerPorcentajesPredeterminados,
 } from "../servicios/ejercicios";
+import { obtenerPerfil } from "../servicios/perfil";
 
 export interface DatosAlta {
   nombreExistenteId: number | null;
@@ -43,20 +45,24 @@ export function usarEjercicios() {
   const [nombres, setNombres] = useState<NombreEjercicio[]>([]);
   const [equipamientos, setEquipamientos] = useState<Equipamiento[]>([]);
   const [grupos, setGrupos] = useState<GrupoMuscular[]>([]);
+  // El cuerpo que se dibuja. Sin perfil, el masculino.
+  const [sexo, setSexo] = useState<Sexo>("hombre");
   const [error, setError] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     try {
-      const [ej, nom, eq, gr] = await Promise.all([
+      const [ej, nom, eq, gr, perfil] = await Promise.all([
         listarEjercicios(),
         listarNombresEjercicio(),
         listarEquipamientos(),
         listarGruposMusculares(),
+        obtenerPerfil(),
       ]);
       setEjercicios(ej);
       setNombres(nom);
       setEquipamientos(eq);
       setGrupos(gr);
+      if (perfil) setSexo(perfil.sexo);
     } catch (e) {
       setError(mensajeDeError(e));
     }
@@ -148,6 +154,7 @@ export function usarEjercicios() {
     nombres,
     equipamientos,
     grupos,
+    sexo,
     error,
     buscarParecidos,
     buscarPlantilla,

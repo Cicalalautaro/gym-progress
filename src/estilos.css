@@ -99,6 +99,10 @@
   --serie-5: #e24d8b;
   --serie-6: #0aac23;
   --serie-otros: #7d8590;
+  /* El dibujo del cuerpo: neutro según el tema y rojo en lo que trabaja. */
+  --cuerpo: color-mix(in srgb, var(--secundario) 32%, var(--fondo));
+  --cuerpo-borde: color-mix(in srgb, var(--secundario) 60%, var(--fondo));
+  --musculo: #ff3b30;
 }
 :root[data-tema="claro"] {
   --serie-1: #257de0;
@@ -107,6 +111,7 @@
   --serie-4: #f2a600;
   --serie-5: #ee7fac;
   --serie-6: #008a17;
+  --musculo: #d92018;
 }
 
 * { box-sizing: border-box; }
@@ -260,9 +265,29 @@ td .acciones { gap: 2px; margin: 4px 0 0 -8px; }
 .alta .fila { flex-wrap: wrap; }
 .lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
-.porcentajes { display: grid; gap: 6px; justify-items: start; }
+.porcentajes { display: grid; gap: 6px; margin-top: 6px; justify-items: start; }
 .porcentajes .fila > select { width: 240px; }
 .porcentajes .fila > input { width: 64px; text-align: right; }
+
+.con-panel { display: grid; grid-template-columns: minmax(0, 620px) minmax(280px, 1fr); gap: 20px; align-items: start; }
+/* El cuerpo acompaña mientras se recorre la lista. */
+.panel-cuerpo { position: sticky; top: 24px; max-width: none; }
+.titulo-cuerpo { min-height: 2.9em; text-align: center; }
+.ficha { position: relative; transition: border-color 0.16s; }
+.ficha.elegida { border-color: var(--acento); }
+button.elegir { min-height: 0; padding: 0; border: 0; background: none; font-weight: inherit; text-align: left; }
+button.elegir:active:not(:disabled) { transform: none; }
+/* Se puede tocar en cualquier parte de la ficha, salvo en sus otros botones, que quedan por encima. */
+.elegible .elegir::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.elegible:hover { border-color: var(--acento); }
+.elegible .fila .fila { position: relative; z-index: 1; }
+.cuerpo { text-align: center; font-size: 13px; }
+.lados { justify-content: center; gap: 12px; }
+.lados > div { flex: 1; min-width: 0; }
+.lados svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 340px); }
+.cuerpo path { cursor: default !important; pointer-events: none; transition: fill 0.2s; }
+.escala { justify-content: center; margin-top: 8px; }
+.escala span { width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--cuerpo), var(--musculo)); }
 .completo { color: var(--exito); font-weight: 600; }
 .incompleto { color: var(--error); font-weight: 600; }
 
@@ -306,6 +331,20 @@ td .acciones { gap: 2px; margin: 4px 0 0 -8px; }
 button.suelto { margin-left: 0; }
 button.a-la-derecha { margin-left: auto; }
 
+.favorito {
+  grid-column: 1 / -1;
+  max-width: none;
+  padding: 18px 20px;
+  border-color: var(--acento);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acento) 18%, var(--superficie)), var(--superficie) 70%);
+}
+.favorito .titulo { font-size: 19px; }
+.favorito .estrella { color: var(--acento); }
+.favorito .estrella .dibujo { fill: currentColor; vertical-align: -2px; }
+.favorito .numero { color: var(--acento); font-size: 32px; font-weight: 700; line-height: 1.1; }
+.mejor { text-align: right; }
+.barra.logrado > div { background: var(--exito); }
+
 .secciones { display: grid; gap: 28px; }
 .secciones .grilla { margin-top: 12px; }
 .pastel { display: flex; align-items: center; gap: 24px; }
@@ -321,7 +360,7 @@ button.a-la-derecha { margin-left: auto; }
 .datos input, .datos select { width: 100%; margin-top: 4px; color: var(--texto); font-size: 15px; }
 .metas { display: grid; gap: 8px; justify-items: start; }
 .metas select { width: 260px; }
-.metas input { width: 80px; }
+.metas input { width: 74px; }
 
 dialog {
   width: min(760px, calc(100vw - 48px));
@@ -343,6 +382,33 @@ dialog .tarjeta.alta { max-width: none; margin: 14px 0 0; padding: 0; border: 0;
 .registros { width: 100%; }
 .registros th, .registros td { padding: 7px 12px; }
 .registros th:first-child { width: 120px; }
+
+/* Ocupa toda la ventana para poder señalar cualquier parte. La sombra del foco oscurece lo demás. */
+dialog.tutorial { width: 100vw; max-width: none; height: 100vh; max-height: none; padding: 0; border: 0; border-radius: 0; background: none; overflow: hidden; }
+dialog.tutorial[open] { animation: none; }
+dialog.tutorial::backdrop { background: none; }
+dialog.tutorial:not(:has(.foco)) { background: rgb(0 0 0 / 0.6); }
+.foco {
+  position: absolute;
+  border-radius: 13px;
+  outline: 2px solid var(--acento);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.6);
+  transition: top 0.28s, left 0.28s, width 0.28s, height 0.28s;
+}
+.cartel {
+  position: absolute;
+  padding: 16px 18px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.4);
+  transition: top 0.28s, left 0.28s;
+}
+.cartel.centrado { inset: 0; height: fit-content; margin: auto; }
+.cartel p { margin: 4px 0 14px; }
+.cartel ul { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.cartel li .dibujo { color: var(--acento); }
+.paso { font-size: 13px; }
 
 /* Si el sistema pide menos movimiento, se respeta. */
 @media (prefers-reduced-motion: reduce) {

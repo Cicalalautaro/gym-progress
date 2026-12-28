@@ -7,26 +7,28 @@ const NOMBRE_NUEVO = "nuevo";
 
 interface Props {
   vm: ReturnType<typeof usarEjercicios>;
-  alCrear?: (id: number) => void;
+  // Los tiene quien muestra el formulario, que además los pinta en el cuerpo.
+  porcentajes: FilaPorcentaje[];
+  alCambiarPorcentajes: (filas: FilaPorcentaje[]) => void;
+  alCrear: (id: number) => void;
 }
 
-export default function FormularioEjercicio({ vm, alCrear }: Props) {
+export default function FormularioEjercicio({ vm, porcentajes, alCambiarPorcentajes, alCrear }: Props) {
   const { nombres, equipamientos, grupos } = vm;
   const [seleccion, setSeleccion] = useState("");
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [equipamientoId, setEquipamientoId] = useState("");
   const [parecidos, setParecidos] = useState<NombreEjercicio[]>([]);
-  const [porcentajes, setPorcentajes] = useState<FilaPorcentaje[]>([]);
   // Si se cambia de nombre rápido, solo vale la plantilla del último elegido.
   const ultimaSeleccion = useRef("");
 
   const elegirNombre = async (valor: string) => {
     ultimaSeleccion.current = valor;
     setSeleccion(valor);
-    setPorcentajes([]);
+    alCambiarPorcentajes([]);
     if (valor === "" || valor === NOMBRE_NUEVO) return;
     const plantilla = await vm.buscarPlantilla(Number(valor));
-    if (ultimaSeleccion.current === valor) setPorcentajes(plantilla);
+    if (ultimaSeleccion.current === valor) alCambiarPorcentajes(plantilla);
   };
 
   const cambiarNombreNuevo = async (texto: string) => {
@@ -47,7 +49,7 @@ export default function FormularioEjercicio({ vm, alCrear }: Props) {
       setNombreNuevo("");
       setEquipamientoId("");
       setParecidos([]);
-      alCrear?.(id);
+      alCrear(id);
     }
   };
 
@@ -55,7 +57,7 @@ export default function FormularioEjercicio({ vm, alCrear }: Props) {
     equipamientos.find((eq) => eq.id === padreId)?.nombre;
 
   return (
-    <form className="tarjeta alta" onSubmit={enviar}>
+    <form className="tarjeta alta" data-tutorial="cargar-ejercicio" onSubmit={enviar}>
       <div className="fila">
         <select
           aria-label="Nombre"
@@ -102,7 +104,7 @@ export default function FormularioEjercicio({ vm, alCrear }: Props) {
       {seleccion !== "" && (
         <div>
           <div className="secundario">Cuánto trabaja cada músculo</div>
-          <EditorPorcentajes grupos={grupos} filas={porcentajes} alCambiar={setPorcentajes} />
+          <EditorPorcentajes grupos={grupos} filas={porcentajes} alCambiar={alCambiarPorcentajes} />
         </div>
       )}
 

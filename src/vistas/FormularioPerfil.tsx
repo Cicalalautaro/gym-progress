@@ -101,7 +101,7 @@ export default function FormularioPerfil({ inicial, ejercicios, alGuardar }: Pro
 
       <div>
         <h3>Objetivos</h3>
-        <p className="secundario">Cuántos kg querés llegar a levantar. En Estadísticas ves cuánto te falta.</p>
+        <p className="secundario">Por ejemplo, 4 × 10 con 80 kg. Si es con tu cuerpo, poné 0 kg. En Estadísticas ves cuánto te falta.</p>
         <div className="metas">
           {datos.metas.map((meta, i) => (
             <div key={i} className="fila">
@@ -113,6 +113,22 @@ export default function FormularioPerfil({ inicial, ejercicios, alGuardar }: Pro
                 <option value="">Elegí un ejercicio</option>
                 {opciones(libresPara(meta.ejercicioId))}
               </select>
+              <input
+                aria-label="Series del objetivo"
+                inputMode="numeric"
+                placeholder="series"
+                value={meta.series}
+                onChange={(e) => cambiarMeta(i, { series: e.target.value })}
+              />
+              ×
+              <input
+                aria-label="Repeticiones del objetivo"
+                inputMode="numeric"
+                placeholder="reps"
+                value={meta.repeticiones}
+                onChange={(e) => cambiarMeta(i, { repeticiones: e.target.value })}
+              />
+              con
               <input
                 aria-label="Peso del objetivo"
                 inputMode="decimal"
@@ -130,7 +146,7 @@ export default function FormularioPerfil({ inicial, ejercicios, alGuardar }: Pro
           {datos.metas.length < ejercicios.length && (
             <button
               type="button"
-              onClick={() => cambiar({ metas: [...datos.metas, { ejercicioId: "", peso: "" }] })}
+              onClick={() => cambiar({ metas: [...datos.metas, { ejercicioId: "", series: "", repeticiones: "", peso: "" }] })}
             >
               <Icono nombre="agregar" /> Agregar objetivo
             </button>

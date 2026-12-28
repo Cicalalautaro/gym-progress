@@ -1,9 +1,12 @@
 import { useState } from "react";
 import "./estilos.css";
 import { NavegacionContexto, type Ir, type Pantalla } from "./hooks/usarNavegacion";
+import { usarTutorial } from "./hooks/usarTutorial";
+import BotonIcono from "./vistas/BotonIcono";
 import ListaEjercicios from "./vistas/ListaEjercicios";
 import Navegacion from "./vistas/Navegacion";
 import SelectorTema from "./vistas/SelectorTema";
+import Tutorial from "./vistas/Tutorial";
 import VistaEstadisticas from "./vistas/VistaEstadisticas";
 import VistaPerfil from "./vistas/VistaPerfil";
 import VistaRutina from "./vistas/VistaRutina";
@@ -31,13 +34,17 @@ export default function App() {
     setRegistrar(accion === "registrar");
     setPantalla(destino);
   };
+  const tutorial = usarTutorial(ir);
 
   return (
     <NavegacionContexto.Provider value={ir}>
       <main>
         <header className="cabecera">
           <h1>Gym Progress</h1>
-          <SelectorTema />
+          <div className="fila" data-tutorial="apariencia">
+            <SelectorTema />
+            <BotonIcono icono="ayuda" descripcion="Ver el tutorial" alPulsar={() => tutorial.mostrar(0)} />
+          </div>
         </header>
         <Navegacion pantallas={PANTALLAS} actual={pantalla} alElegir={ir} />
         <div key={pantalla} className={`pagina ${entrada}`}>
@@ -47,6 +54,9 @@ export default function App() {
           {pantalla === "estadisticas" && <VistaEstadisticas />}
           {pantalla === "perfil" && <VistaPerfil />}
         </div>
+        {tutorial.indice !== null && (
+          <Tutorial indice={tutorial.indice} alMostrar={tutorial.mostrar} alCerrar={tutorial.cerrar} />
+        )}
       </main>
     </NavegacionContexto.Provider>
   );
