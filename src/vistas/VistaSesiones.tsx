@@ -18,7 +18,7 @@ export default function VistaSesiones({ registrarAlAbrir }: { registrarAlAbrir: 
   const delDia = vm.sesiones.filter((s) => s.fecha === vm.fecha);
 
   return (
-    <section>
+    <section className="columna">
       <CalendarioSemanal
         lunes={vm.lunes}
         fecha={vm.fecha}
@@ -40,27 +40,29 @@ export default function VistaSesiones({ registrarAlAbrir }: { registrarAlAbrir: 
         )}
       </div>
 
-      {vm.error && <p role="alert">{vm.error}</p>}
+      <div className="corre">
+        {vm.error && <p role="alert">{vm.error}</p>}
 
-      {registrando && (
-        <FormularioSesion
-          dias={dias}
-          diaSugerido={dias.find((d) => d.diaSemana === diaSemana) ?? dias[0] ?? null}
-          ejercicios={vm.ejercicios}
-          pesoPropioKg={vm.pesoPropioKg}
-          recargarEjercicios={vm.recargarEjercicios}
-          buscarUltimo={vm.buscarUltimo}
-          alGuardar={vm.registrar}
-          alCerrar={() => setRegistrando(false)}
-        />
-      )}
+        {registrando && (
+          <FormularioSesion
+            dias={dias}
+            diaSugerido={dias.find((d) => d.diaSemana === diaSemana) ?? dias[0] ?? null}
+            ejercicios={vm.ejercicios}
+            pesoPropioKg={vm.pesoPropioKg}
+            recargarEjercicios={vm.recargarEjercicios}
+            buscarUltimo={vm.buscarUltimo}
+            alGuardar={vm.registrar}
+            alCerrar={() => setRegistrando(false)}
+          />
+        )}
 
-      {delDia.length === 0 && !registrando && <p className="secundario">Sin sesiones este día.</p>}
-      <ul className="lista">
-        {delDia.map((sesion) => (
-          <FichaSesion key={sesion.id} sesion={sesion} alEliminar={() => vm.eliminar(sesion.id)} />
-        ))}
-      </ul>
+        {delDia.length === 0 && !registrando && <p className="secundario">Sin sesiones este día.</p>}
+        <ul className="lista">
+          {delDia.map((sesion) => (
+            <FichaSesion key={sesion.id} sesion={sesion} alEliminar={() => vm.eliminar(sesion.id)} />
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import BotonIcono from "./BotonIcono";
 import CeldaEjercicio from "./CeldaEjercicio";
 import DialogoEjercicio from "./DialogoEjercicio";
 import EncabezadoRutina from "./EncabezadoRutina";
+import EtiquetasRutina from "./EtiquetasRutina";
 import FormularioNombre from "./FormularioNombre";
 import FormularioObjetivos from "./FormularioObjetivos";
 import Icono from "./Icono";
@@ -50,16 +51,21 @@ export default function VistaRutina() {
   const cantidadFilas = Math.max(0, ...rutina.dias.map((d) => d.ejercicios.length));
 
   return (
-    <section>
-      <EncabezadoRutina
-        key={rutina.id}
-        rutina={rutina}
+    <section className="columna">
+      <EtiquetasRutina
         rutinas={vm.rutinas}
+        actualId={rutina.id}
         alElegir={(id) => {
           cerrar();
           vm.elegir(id);
         }}
         alCrear={vm.crear}
+      />
+
+      <EncabezadoRutina
+        key={rutina.id}
+        rutina={rutina}
+        rutinas={vm.rutinas}
         alRenombrar={(nombre) => vm.renombrar(rutina.id, nombre)}
         alMarcarFavorita={() => vm.marcarFavorita(rutina.id)}
         alEliminar={() => vm.eliminar(rutina.id)}
@@ -72,7 +78,7 @@ export default function VistaRutina() {
       {cantidadDias === 0 ? (
         <p>Agregá los días en los que entrenás.</p>
       ) : (
-        <div className={resumenEnLinea(cantidadDias) ? "con-resumen en-linea" : "con-resumen"}>
+        <div className={resumenEnLinea(cantidadDias) ? "corre con-resumen en-linea" : "corre con-resumen"}>
           <div className="desplazable">
             <table style={{ minWidth: cantidadDias * 240, maxWidth: cantidadDias * 560 }}>
               <thead>

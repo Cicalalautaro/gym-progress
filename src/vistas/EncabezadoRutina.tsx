@@ -2,14 +2,11 @@ import { useState } from "react";
 import { DIAS_SEMANA, type DiaSemana, type Rutina, type RutinaResumen } from "../modelos/rutina";
 import BotonIcono from "./BotonIcono";
 import FormularioNombre from "./FormularioNombre";
-import Icono from "./Icono";
 
 interface Props {
   rutina: Rutina;
   rutinas: RutinaResumen[];
-  alElegir: (id: number) => void;
   // Devuelven true si se guardó.
-  alCrear: (nombre: string) => Promise<boolean>;
   alRenombrar: (nombre: string) => Promise<boolean>;
   alMarcarFavorita: () => void;
   alEliminar: () => Promise<boolean>;
@@ -20,15 +17,13 @@ interface Props {
 export default function EncabezadoRutina({
   rutina,
   rutinas,
-  alElegir,
-  alCrear,
   alRenombrar,
   alMarcarFavorita,
   alEliminar,
   alAgregarDia,
   alRegistrar,
 }: Props) {
-  const [modo, setModo] = useState<"ver" | "renombrar" | "crear" | "eliminar">("ver");
+  const [modo, setModo] = useState<"ver" | "renombrar" | "eliminar">("ver");
   const volver = () => setModo("ver");
 
   const diasLibres = DIAS_SEMANA.filter((dia) => !rutina.dias.some((d) => d.diaSemana === dia));
@@ -45,7 +40,6 @@ export default function EncabezadoRutina({
             alCancelar={volver}
           />
         )}
-        {modo === "crear" && <FormularioNombre textoBoton="Crear rutina" alGuardar={alCrear} alCancelar={volver} />}
         {modo === "eliminar" && (
           <div className="fila">
             <span>¿Eliminar {rutina.nombre}? Tus sesiones se conservan.</span>
@@ -66,22 +60,7 @@ export default function EncabezadoRutina({
         )}
         {modo === "ver" && (
           <div className="fila">
-            {rutinas.length > 1 ? (
-              <select
-                aria-label="Rutina"
-                className="elegir-rutina"
-                value={rutina.id}
-                onChange={(e) => alElegir(Number(e.target.value))}
-              >
-                {rutinas.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.favorita ? `★ ${r.nombre}` : r.nombre}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <h2>{rutina.nombre}</h2>
-            )}
+            <h2>{rutina.nombre}</h2>
             {rutinas.length > 1 && (
               <BotonIcono
                 icono="favorita"
@@ -96,9 +75,6 @@ export default function EncabezadoRutina({
               alPulsar={() => setModo("renombrar")}
             />
             <BotonIcono icono="borrar" descripcion="Eliminar rutina" alPulsar={() => setModo("eliminar")} />
-            <button type="button" className="discreto suelto" onClick={() => setModo("crear")}>
-              <Icono nombre="agregar" /> Nueva rutina
-            </button>
           </div>
         )}
         <div className="fila">

@@ -35,16 +35,15 @@ export default function Tutorial({ indice, alMostrar, alCerrar }: Props) {
       setCaja(elemento ? elemento.getBoundingClientRect() : null);
       setAlto(cartel.current?.offsetHeight ?? 0);
     };
-    window.scrollTo(0, 0);
     medir();
     // Las páginas entran deslizándose: la posición definitiva se conoce cuando terminan.
     document.addEventListener("animationend", medir);
     window.addEventListener("resize", medir);
-    window.addEventListener("scroll", medir);
+    window.addEventListener("scroll", medir, true);
     return () => {
       document.removeEventListener("animationend", medir);
       window.removeEventListener("resize", medir);
-      window.removeEventListener("scroll", medir);
+      window.removeEventListener("scroll", medir, true);
     };
   }, [indice, objetivo]);
 

@@ -24,8 +24,8 @@ export default function ListaEjercicios() {
       : [];
 
   return (
-    <section className="con-panel">
-      <div>
+    <section className="con-panel ejercicios">
+      <div className="corre">
         <FormularioEjercicio
           vm={vm}
           porcentajes={filasAlta}

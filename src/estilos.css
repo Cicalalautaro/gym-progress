@@ -117,7 +117,19 @@
 * { box-sizing: border-box; }
 
 body { margin: 0; background: var(--fondo); color: var(--texto); transition: background-color 0.2s; font: 15px/1.45 system-ui, sans-serif; }
-main { padding: 24px; overflow-x: clip; }
+/* La cabecera y las pestañas quedan fijas: lo que se desplaza es la página, o una parte de ella. */
+main { display: flex; flex-direction: column; height: 100vh; padding: 24px 24px 0; overflow: hidden; }
+.cabecera, .navegacion { flex: none; }
+/* Llegan hasta los bordes de la ventana, para que la barra de desplazamiento quede en el borde. */
+.pagina, .corre { margin: 0 -24px; padding: 4px 24px 0; }
+.pagina { flex: 1; min-height: 0; overflow: hidden auto; }
+.pagina > * { padding-bottom: 24px; }
+.pagina > .columna, .pagina > .ejercicios { height: 100%; padding-bottom: 0; }
+.columna { display: flex; flex-direction: column; }
+.columna > * { flex: none; }
+.corre { padding-bottom: 24px; overflow: hidden auto; }
+.columna > .corre { flex: 1; min-height: 0; }
+* { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
 .cabecera { display: flex; justify-content: space-between; align-items: flex-start; }
 h1 { margin: 0 0 12px; font-size: 24px; }
 h2 { margin: 0; font-size: 19px; }
@@ -205,7 +217,7 @@ button.icono[aria-pressed="true"] .dibujo { fill: currentColor; }
   display: grid;
   grid-template-columns: repeat(var(--cantidad), 1fr);
   width: min(100%, 640px);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   padding: 4px;
   border: 1px solid var(--borde);
   border-radius: 13px;
@@ -239,13 +251,15 @@ button.icono[aria-pressed="true"] .dibujo { fill: currentColor; }
 [role="alert"] { color: var(--error); }
 
 .desplazable { overflow-x: auto; }
-table { width: 100%; table-layout: fixed; border: 1px solid var(--borde); border-radius: 12px; border-spacing: 0; overflow: hidden; }
+table { width: 100%; table-layout: fixed; border: 1px solid var(--borde); border-radius: 12px; border-spacing: 0; }
 th, td {
   padding: 10px 14px;
   text-align: left;
   vertical-align: top;
 }
 th { background: var(--superficie); }
+th:first-child { border-top-left-radius: 11px; }
+th:last-child { border-top-right-radius: 11px; }
 td { border-top: 1px solid var(--borde); }
 th + th, td + td { border-left: 1px solid var(--borde); }
 .dia::first-letter, .capital::first-letter { text-transform: uppercase; }
@@ -270,8 +284,11 @@ td .acciones { gap: 2px; margin: 4px 0 0 -8px; }
 .porcentajes .fila > input { width: 64px; text-align: right; }
 
 .con-panel { display: grid; grid-template-columns: minmax(0, 620px) minmax(280px, 1fr); gap: 20px; align-items: start; }
-/* El cuerpo acompaña mientras se recorre la lista. */
-.panel-cuerpo { position: sticky; top: 24px; max-width: none; }
+/* La lista se recorre sola y el cuerpo queda a la vista. */
+.panel-cuerpo { max-width: none; }
+.ejercicios { grid-template-rows: 100%; }
+.ejercicios > .corre { height: 100%; margin-right: 0; padding: 0 8px 24px 24px; }
+.ejercicios > .panel-cuerpo { max-height: calc(100% - 24px); overflow-y: auto; }
 .titulo-cuerpo { min-height: 2.9em; text-align: center; }
 .ficha { position: relative; transition: border-color 0.16s; }
 .ficha.elegida { border-color: var(--acento); }
@@ -327,7 +344,13 @@ button.elegir:active:not(:disabled) { transform: none; }
 .series input { width: 66px; }
 
 .atajo { display: grid; gap: 10px; justify-items: start; margin-top: 12px; }
-.elegir-rutina { font-size: 17px; font-weight: 600; }
+.etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-bottom: 16px; padding: 3px; border-radius: 11px; background: var(--superficie); }
+.etiqueta { min-height: 34px; max-width: 200px; padding: 4px 12px 4px 10px; border-color: transparent; background: transparent; font-weight: 400; }
+.etiqueta:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--texto) 9%, transparent); color: var(--texto); }
+.etiqueta[aria-pressed="true"] { background: color-mix(in srgb, var(--acento) 20%, transparent); font-weight: 600; }
+.etiqueta .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icono-rutina { display: inline-flex; }
+.icono-rutina.llena .dibujo { fill: currentColor; }
 button.suelto { margin-left: 0; }
 button.a-la-derecha { margin-left: auto; }
 
@@ -409,6 +432,19 @@ dialog.tutorial:not(:has(.foco)) { background: rgb(0 0 0 / 0.6); }
 .cartel ul { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
 .cartel li .dibujo { color: var(--acento); }
 .paso { font-size: 13px; }
+
+@media (min-height: 641px) and (min-width: 961px) {
+  /* La tabla y el resumen, cada uno por su lado, con los días siempre a la vista. */
+  .corre.con-resumen { overflow: hidden; }
+  .con-resumen > * { max-height: 100%; }
+  .con-resumen > .desplazable, .con-resumen > .resumen { overflow: auto; }
+  .con-resumen th { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px var(--borde); }
+}
+/* Con poca altura no entra una parte fija y otra que se desplace: se desplaza la página entera. */
+@media (max-height: 640px) {
+  .pagina > .columna { height: auto; }
+  .columna > .corre { flex: none; overflow: visible; }
+}
 
 /* Si el sistema pide menos movimiento, se respeta. */
 @media (prefers-reduced-motion: reduce) {
